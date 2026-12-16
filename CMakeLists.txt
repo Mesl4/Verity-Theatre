@@ -12,6 +12,9 @@ qt_add_executable(Verity
     main.cpp
     mainwindow.h
     mainwindow.cpp
+    mainwindow_pages.cpp
+    mainwindow_dialogs.cpp
+    uihelpers.h
     addeventdialog.h
     addeventdialog.cpp
     formdialog.h

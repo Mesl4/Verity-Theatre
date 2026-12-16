@@ -4,6 +4,8 @@
 #include <QMainWindow>
 #include <QDate>
 #include <QHash>
+#include <QVariantList>
+#include <QVariantMap>
 #include <QList>
 #include <QPair>
 #include <QString>
@@ -18,6 +20,7 @@ class QPushButton;
 class QLabel;
 class QLineEdit;
 class QComboBox;
+class QFrame;
 
 class MainWindow : public QMainWindow
 {
@@ -47,6 +50,22 @@ private:
     QScrollArea *makeScrollArea(QVBoxLayout *&listLayout);
     void applyListSearch(QVBoxLayout *layout);
 
+    // Фабрики карточек: каждая знает, как выглядит одна запись и какие поля в ней искать
+    QWidget *makeSpectacleCard(const QVariantMap &m);
+    QWidget *makeActorCard(const QVariantMap &m);
+    QWidget *makeRequisiteCard(const QVariantMap &m);
+    QWidget *makeRoleCard(const QVariantMap &m);
+    QWidget *makeRequestCard(const QVariantMap &m);
+    QWidget *makePersonnelCard(const QVariantMap &m);
+    QWidget *makeHallCard(const QVariantMap &m);
+    QFrame *makeScheduleDayCard(const QVariantMap &show);
+    QFrame *makeScheduleGridCard(const QVariantMap &show);
+    void attachStatusMenu(QFrame *card, const QVariantMap &show);
+
+    using CardFactory = QWidget *(MainWindow::*)(const QVariantMap &);
+    void fillCardList(QVBoxLayout *layout, const QVariantList &items, CardFactory factory,
+                      const QString &emptyText);
+
     struct ListSearch {
         QLineEdit *field;
         QComboBox *filter;
@@ -67,7 +86,6 @@ private:
     void refreshTechStaff();
     void refreshHalls();
     void refreshSettings();
-    void fillPersonnel(QVBoxLayout *layout, int mode, const QString &emptyText);
     void shiftPeriod(int direction);
     void openAssignRole(int actorId, const QString &actorName);
 
