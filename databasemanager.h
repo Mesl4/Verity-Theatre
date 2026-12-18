@@ -33,10 +33,14 @@ public:
     QVariantList getRepertoireList();
     QVariantList getActorsList();
     QVariantList getRequisiteList();
+    QVariantList getRequisiteUsage(int requisiteCode);   // в каких спектаклях используется
 
     // Карточка спектакля: роли с назначенными актёрами и закреплённый реквизит
     QVariantList getSpectacleRoles(int spectacleId);
     QVariantList getSpectacleRequisite(int spectacleId);
+    bool unassignRole(int actorId, int roleId);
+    bool linkRequisite(int spectacleId, int requisiteCode, int count, const QString &place);
+    bool unlinkRequisite(int spectacleId, int requisiteCode);
 
     // Авторизация и данные для ролей
     bool authenticate(const QString &login, const QString &password, UserInfo &out);

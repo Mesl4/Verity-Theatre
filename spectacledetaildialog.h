@@ -7,7 +7,8 @@
 class DatabaseManager;
 class QTableWidget;
 
-// Окно со списком ролей/назначений и реквизитом, закреплённым за спектаклем
+// Окно спектакля: роли с назначениями и реквизит, закреплённый за спектаклем.
+// Доступно по клику на карточку в расписании; обе вкладки редактируемы.
 class SpectacleDetailDialog : public QDialog
 {
     Q_OBJECT
@@ -17,8 +18,14 @@ public:
 
 private:
     void fillTable(QTableWidget *table, const QVariantList &items, const QStringList &keys);
+    void reload();
 
     DatabaseManager *m_db;
+    int m_spectacleId;
+    QVariantList m_roles;
+    QVariantList m_requisites;
+    QTableWidget *m_rolesTable = nullptr;
+    QTableWidget *m_reqTable = nullptr;
 };
 
 #endif // SPECTACLEDETAILDIALOG_H

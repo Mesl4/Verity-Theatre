@@ -200,6 +200,23 @@ QVariantList DatabaseManager::getRequisiteList() {
     return list;
 }
 
+QVariantList DatabaseManager::getRequisiteUsage(int requisiteCode)
+{
+    QVariantList list;
+    if (!m_db.isOpen()) return list;
+
+    QSqlQuery q;
+    q.prepare("SELECT DISTINCT s.Название FROM [OK].[dbo].[Обеспечение_спектакля] o "
+              "JOIN [OK].[dbo].[Спектакль] s ON s.Код_спектакля = o.Код_спектакля "
+              "WHERE o.Инвентарный_код = :c ORDER BY s.Название");
+    q.bindValue(":c", requisiteCode);
+    if (q.exec()) {
+        while (q.next())
+            list.append(q.value(0).toString());
+    }
+    return list;
+}
+
 // ---------------------------------------------------------------------------
 // Авторизация
 // ---------------------------------------------------------------------------
@@ -808,7 +825,8 @@ QVariantList DatabaseManager::getSpectacleRoles(int spectacleId)
     if (!m_db.isOpen()) return list;
 
     QSqlQuery q;
-    q.prepare("SELECT r.Название_роли, n.Тип_состава, ISNULL(a.ФИО, N'не назначен'), n.Дата_утверждения "
+    q.prepare("SELECT r.Код_роли, ISNULL(n.id_актера, 0), r.Название_роли, n.Тип_состава, "
+              "ISNULL(a.ФИО, N'не назначен'), n.Дата_утверждения "
               "FROM [OK].[dbo].[Роль] r "
               "LEFT JOIN [OK].[dbo].[Назначение] n ON n.Код_роли = r.Код_роли "
               "LEFT JOIN [OK].[dbo].[Актер] a ON a.Id_актера = n.id_актера "
@@ -821,10 +839,12 @@ QVariantList DatabaseManager::getSpectacleRoles(int spectacleId)
     }
     while (q.next()) {
         QVariantMap m;
-        m["role"] = q.value(0).toString();
-        m["cast"] = q.value(1).toString();
-        m["actor"] = q.value(2).toString();
-        m["approved"] = q.value(3);
+        m["roleId"] = q.value(0).toInt();
+        m["actorId"] = q.value(1).toInt();
+        m["role"] = q.value(2).toString();
+        m["cast"] = q.value(3).toString();
+        m["actor"] = q.value(4).toString();
+        m["approved"] = q.value(5);
         list.append(m);
     }
     return list;
@@ -857,6 +877,102 @@ QVariantList DatabaseManager::getSpectacleRequisite(int spectacleId)
         list.append(m);
     }
     return list;
+}
+
+bool DatabaseManager::unassignRole(int actorId, int roleId)
+{
+    if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
+
+    QSqlQuery q;
+    q.prepare("DELETE FROM [OK].[dbo].[Назначение] WHERE id_актера = :a AND Код_роли = :r");
+    q.bindValue(":a", actorId);
+    q.bindValue(":r", roleId);
+    return execInsert(q);
+}
+
+bool DatabaseManager::linkRequisite(int spectacleId, int requisiteCode, int count, const QString &place)
+{
+    if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
+    if (count <= 0) return fail("Количество должно быть больше нуля.");
+
+    QSqlQuery st;
+    st.prepare("SELECT Текущее_состояние FROM [OK].[dbo].[Реквизит] WHERE Инвентарный_код = :c");
+    st.bindValue(":c", requisiteCode);
+    if (!st.exec() || !st.next()) return fail("Реквизит не найден.");
+    if (st.value(0).toString().trimmed() != "свободен")
+        return fail("Привязывать можно только реквизит в статусе «свободен».");
+    if (exists("SELECT COUNT(*) FROM [OK].[dbo].[Обеспечение_спектакля] "
+               "WHERE Код_спектакля = :s AND Инвентарный_код = :c",
+               {{"s", spectacleId}, {"c", requisiteCode}}))
+        return fail("Этот реквизит уже привязан к спектаклю.");
+
+    m_db.transaction();
+    QSqlQuery in;
+    in.prepare("INSERT INTO [OK].[dbo].[Обеспечение_спектакля] "
+               "(Код_спектакля, Инвентарный_код, Количество_единиц, Место_расположения_на_сцене) "
+               "VALUES (:s, :c, :n, :p)");
+    in.bindValue(":s", spectacleId);
+    in.bindValue(":c", requisiteCode);
+    in.bindValue(":n", count);
+    in.bindValue(":p", nullIfEmpty(place));
+    bool ok = false;
+    if (in.exec()) {
+        QSqlQuery up;
+        up.prepare("UPDATE [OK].[dbo].[Реквизит] SET Текущее_состояние = N'Используется' "
+                   "WHERE Инвентарный_код = :c AND LTRIM(RTRIM(Текущее_состояние)) = N'свободен'");
+        up.bindValue(":c", requisiteCode);
+        ok = up.exec();
+        if (!ok) setError(up.lastError());
+    } else {
+        setError(in.lastError());
+    }
+    if (!ok) {
+        m_db.rollback();
+        return false;
+    }
+    return m_db.commit();
+}
+
+bool DatabaseManager::unlinkRequisite(int spectacleId, int requisiteCode)
+{
+    if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
+
+    m_db.transaction();
+    QSqlQuery del;
+    del.prepare("DELETE FROM [OK].[dbo].[Обеспечение_спектакля] "
+                "WHERE Код_спектакля = :s AND Инвентарный_код = :c");
+    del.bindValue(":s", spectacleId);
+    del.bindValue(":c", requisiteCode);
+    bool ok = false;
+    if (del.exec()) {
+        QSqlQuery rest;
+        rest.prepare("SELECT COUNT(*) FROM [OK].[dbo].[Обеспечение_спектакля] "
+                     "WHERE Инвентарный_код = :c");
+        rest.bindValue(":c", requisiteCode);
+        int used = 0;
+        if (rest.exec() && rest.next()) {
+            used = rest.value(0).toInt();
+            ok = true;
+        } else {
+            setError(rest.lastError());
+        }
+        if (ok && used == 0) {
+            QSqlQuery up;
+            up.prepare("UPDATE [OK].[dbo].[Реквизит] SET Текущее_состояние = N'свободен' "
+                       "WHERE Инвентарный_код = :c "
+                       "AND LTRIM(RTRIM(Текущее_состояние)) = N'Используется'");
+            up.bindValue(":c", requisiteCode);
+            ok = up.exec();
+            if (!ok) setError(up.lastError());
+        }
+    } else {
+        setError(del.lastError());
+    }
+    if (!ok) {
+        m_db.rollback();
+        return false;
+    }
+    return m_db.commit();
 }
 
 // ---------------------------------------------------------------------------
