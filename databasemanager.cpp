@@ -128,15 +128,16 @@ QVariantList DatabaseManager::getRepertoireList() {
     QVariantList list;
     if (!m_db.isOpen()) return list;
 
-    QSqlQuery query("SELECT Название, Длительность, Возрастной_ценз, Жанр, Режиссер_постановщик "
-                    "FROM [OK].[dbo].[Спектакль]");
+    QSqlQuery query("SELECT Код_спектакля, Название, Длительность, Возрастной_ценз, "
+                    "Жанр, Режиссер_постановщик FROM [OK].[dbo].[Спектакль] ORDER BY Название");
     while (query.next()) {
         QVariantMap map;
-        map["title"] = query.value(0).toString();
-        map["duration"] = query.value(1).toInt();
-        map["ageRating"] = query.value(2).toString() + "+"; // Добавляем плюсик к возрастному цензу (например, 12+)
-        map["genre"] = query.value(3).toString();
-        map["director"] = query.value(4).toString();
+        map["id"] = query.value(0).toInt();
+        map["title"] = query.value(1).toString();
+        map["duration"] = query.value(2).toInt();
+        map["ageRating"] = query.value(3).toString() + "+"; // Добавляем плюсик к возрастному цензу (например, 12+)
+        map["genre"] = query.value(4).toString();
+        map["director"] = query.value(5).toString();
         list.append(map);
     }
     return list;
@@ -147,12 +148,16 @@ QVariantList DatabaseManager::getActorsList() {
     QVariantList list;
     if (!m_db.isOpen()) return list;
 
-    QSqlQuery query("SELECT Id_актера, ФИО, Номер_Телефона FROM [OK].[dbo].[Актер]");
+    QSqlQuery query("SELECT Id_актера, ФИО, Дата_рождения, Амплуа, Звание, Номер_Телефона "
+                    "FROM [OK].[dbo].[Актер] ORDER BY ФИО");
     while (query.next()) {
         QVariantMap map;
         map["id"] = query.value(0).toInt();
         map["name"] = query.value(1).toString();
-        map["phone"] = query.value(2).toString();
+        map["birthDate"] = query.value(2);
+        map["role"] = query.value(3).toString();
+        map["rank"] = query.value(4).toString();
+        map["phone"] = query.value(5).toString();
         list.append(map);
     }
     return list;
@@ -772,6 +777,165 @@ bool DatabaseManager::deleteUser(int userId, const QString &currentLogin)
     d.prepare("DELETE FROM [OK].[dbo].[Пользователь] WHERE id_пользователя = :id");
     d.bindValue(":id", userId);
     return execInsert(d);
+}
+
+// ---------------------------------------------------------------------------
+// Карточка спектакля: роли с назначенными актёрами и закреплённый реквизит
+// ---------------------------------------------------------------------------
+
+QVariantList DatabaseManager::getSpectacleRoles(int spectacleId)
+{
+    QVariantList list;
+    if (!m_db.isOpen()) return list;
+
+    QSqlQuery q;
+    q.prepare("SELECT r.Название_роли, n.Тип_состава, ISNULL(a.ФИО, N'не назначен'), n.Дата_утверждения "
+              "FROM [OK].[dbo].[Роль] r "
+              "LEFT JOIN [OK].[dbo].[Назначение] n ON n.Код_роли = r.Код_роли "
+              "LEFT JOIN [OK].[dbo].[Актер] a ON a.Id_актера = n.id_актера "
+              "WHERE r.Код_спектакля = :id "
+              "ORDER BY r.Название_роли, n.Тип_состава");
+    q.bindValue(":id", spectacleId);
+    if (!q.exec()) {
+        qDebug() << "Ошибка загрузки ролей спектакля:" << q.lastError().text();
+        return list;
+    }
+    while (q.next()) {
+        QVariantMap m;
+        m["role"] = q.value(0).toString();
+        m["cast"] = q.value(1).toString();
+        m["actor"] = q.value(2).toString();
+        m["approved"] = q.value(3);
+        list.append(m);
+    }
+    return list;
+}
+
+QVariantList DatabaseManager::getSpectacleRequisite(int spectacleId)
+{
+    QVariantList list;
+    if (!m_db.isOpen()) return list;
+
+    QSqlQuery q;
+    q.prepare("SELECT r.Инвентарный_код, r.Наименование, r.Текущее_состояние, r.Материальная_ценность "
+              "FROM [OK].[dbo].[Обеспечение] o "
+              "JOIN [OK].[dbo].[Реквизит] r ON r.Инвентарный_код = o.Инвентарный_код "
+              "WHERE o.Код_спектакля = :id ORDER BY r.Наименование");
+    q.bindValue(":id", spectacleId);
+    if (!q.exec()) {
+        qDebug() << "Ошибка загрузки обеспечения спектакля:" << q.lastError().text();
+        return list;
+    }
+    while (q.next()) {
+        QVariantMap m;
+        m["code"] = q.value(0).toInt();
+        m["name"] = q.value(1).toString();
+        m["status"] = q.value(2).toString();
+        m["value"] = q.value(3).toDouble();
+        list.append(m);
+    }
+    return list;
+}
+
+// ---------------------------------------------------------------------------
+// Изменение и удаление
+// ---------------------------------------------------------------------------
+
+bool DatabaseManager::updateSpectacle(int spectacleId, const QString &title, const QString &genre,
+                                      const QString &director, int ageRating, int duration)
+{
+    if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
+    if (title.trimmed().isEmpty() || genre.trimmed().isEmpty() || director.trimmed().isEmpty())
+        return fail("Заполните название, жанр и режиссера-постановщика.");
+    if (duration < 30 || duration > 200)
+        return fail("Длительность спектакля должна быть от 30 до 200 минут.");
+    if (!QList<int>({0, 6, 12, 16, 18}).contains(ageRating))
+        return fail("Возрастной ценз может быть 0, 6, 12, 16 или 18.");
+    if (exists("SELECT COUNT(*) FROM [OK].[dbo].[Спектакль] "
+               "WHERE LTRIM(RTRIM(Название)) = :t AND Код_спектакля <> :id",
+               {{"t", title.trimmed()}, {"id", spectacleId}}))
+        return fail("Спектакль с таким названием уже существует.");
+
+    QSqlQuery q;
+    q.prepare("UPDATE [OK].[dbo].[Спектакль] SET Название = :t, Жанр = :g, "
+              "Режиссер_постановщик = :d, Возрастной_ценз = :a, Длительность = :l "
+              "WHERE Код_спектакля = :id");
+    q.bindValue(":t", title.trimmed());
+    q.bindValue(":g", genre.trimmed());
+    q.bindValue(":d", director.trimmed());
+    q.bindValue(":a", ageRating);
+    q.bindValue(":l", duration);
+    q.bindValue(":id", spectacleId);
+    return execInsert(q);
+}
+
+bool DatabaseManager::updateActor(int actorId, const QString &name, const QDate &birthDate,
+                                  const QString &role, const QString &rank, qlonglong phone)
+{
+    if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
+    if (name.trimmed().isEmpty()) return fail("Введите ФИО актера.");
+    if (!birthDate.isValid() || birthDate > QDate::currentDate().addYears(-18))
+        return fail("Актеру должно быть не менее 18 лет.");
+    if (phone <= 0) return fail("Введите номер телефона (только цифры).");
+    if (exists("SELECT COUNT(*) FROM [OK].[dbo].[Актер] "
+               "WHERE Номер_Телефона = :p AND Id_актера <> :id",
+               {{"p", phone}, {"id", actorId}}))
+        return fail("Актер с таким номером телефона уже есть.");
+
+    QSqlQuery q;
+    q.prepare("UPDATE [OK].[dbo].[Актер] SET ФИО = :n, Дата_рождения = :b, Амплуа = :r, "
+              "Звание = :k, Номер_Телефона = :p WHERE Id_актера = :id");
+    q.bindValue(":n", name.trimmed());
+    q.bindValue(":b", birthDate.toString("yyyy-MM-dd"));
+    q.bindValue(":r", nullIfEmpty(role));
+    q.bindValue(":k", nullIfEmpty(rank));
+    q.bindValue(":p", phone);
+    q.bindValue(":id", actorId);
+    return execInsert(q);
+}
+
+bool DatabaseManager::deleteSpectacle(int spectacleId)
+{
+    if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
+
+    // Удалять можно только спектакль, у которого нет показов в прошлом
+    QSqlQuery past;
+    past.prepare("SELECT COUNT(*) FROM [OK].[dbo].[Показ_спектакля] "
+                 "WHERE Код_спектакля = :id "
+                 "AND CAST(Дата AS datetime) + CAST(Время AS datetime) < GETDATE()");
+    past.bindValue(":id", spectacleId);
+    if (!past.exec() || !past.next()) {
+        setError(past.lastError());
+        return false;
+    }
+    if (past.value(0).toInt() > 0)
+        return fail("Нельзя удалить спектакль: у него есть показы в прошлом.");
+
+    m_db.transaction();
+    auto execDelete = [this](const QString &sql, int id) -> bool {
+        QSqlQuery q;
+        q.prepare(sql);
+        q.bindValue(":id", id);
+        if (q.exec()) return true;
+        qDebug() << "Ошибка удаления:" << q.lastError().text();
+        setError(q.lastError());
+        return false;
+    };
+
+    // Порядок важен: сначала зависимые записи, потом сам спектакль
+    const bool ok =
+        execDelete("DELETE FROM [OK].[dbo].[Назначение] WHERE Код_роли IN "
+                   "(SELECT Код_роли FROM [OK].[dbo].[Роль] WHERE Код_спектакля = :id)", spectacleId) &&
+        execDelete("DELETE FROM [OK].[dbo].[Роль] WHERE Код_спектакля = :id", spectacleId) &&
+        execDelete("DELETE FROM [OK].[dbo].[Обеспечение] WHERE Код_спектакля = :id", spectacleId) &&
+        execDelete("DELETE FROM [OK].[dbo].[Показ_спектакля] WHERE Код_спектакля = :id", spectacleId) &&
+        execDelete("DELETE FROM [OK].[dbo].[Спектакль] WHERE Код_спектакля = :id", spectacleId);
+
+    if (!ok) {
+        m_db.rollback();
+        return false;
+    }
+    return m_db.commit();
 }
 
 // Сотрудники, от имени которых можно оформить заявку (правило TRG_Check_Director_Request):

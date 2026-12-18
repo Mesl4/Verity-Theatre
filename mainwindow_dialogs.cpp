@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "databasemanager.h"
 #include "formdialog.h"
+#include "spectacledetaildialog.h"
 
 #include <QComboBox>
 #include <QDate>
@@ -205,5 +206,97 @@ void MainWindow::openAssignRole(int actorId, const QString &actorName)
                    ? QString() : m_db->lastErrorMessage();
     });
 
+    dlg.exec();
+}
+
+// ---------------------------------------------------------------------------
+// Изменение данных и карточка спектакля
+// ---------------------------------------------------------------------------
+
+void MainWindow::openEditSpectacle(int spectacleId, const QString &title)
+{
+    if (!m_user.isAdmin()) return;
+
+    QVariantMap current;
+    for (const QVariant &v : m_db->getRepertoireList()) {
+        const QVariantMap m = v.toMap();
+        if (m["id"].toInt() == spectacleId) { current = m; break; }
+    }
+    if (current.isEmpty()) {
+        QMessageBox::warning(this, tr("Ошибка"), tr("Спектакль не найден в базе данных."));
+        return;
+    }
+
+    FormDialog dlg(tr("Изменить спектакль: %1").arg(title), this);
+    auto *fTitle = dlg.addLine(tr("Название"));
+    fTitle->setText(current["title"].toString());
+    auto *genre = dlg.addLine(tr("Жанр"));
+    genre->setText(current["genre"].toString());
+    auto *director = dlg.addLine(tr("Режиссер-постановщик"));
+    director->setText(current["director"].toString());
+    auto *age = dlg.addCombo(tr("Возрастной ценз"), {"0+", "6+", "12+", "16+", "18+"});
+    const int ageIndex = age->findText(current["ageRating"].toString());
+    if (ageIndex >= 0) age->setCurrentIndex(ageIndex);
+    auto *duration = dlg.addSpin(tr("Длительность, минут (30–200)"), 30, 200, 90);
+    duration->setValue(current["duration"].toInt());
+
+    dlg.setSubmit([&]() -> QString {
+        return m_db->updateSpectacle(spectacleId, fTitle->text(), genre->text(), director->text(),
+                                     age->currentText().chopped(1).toInt(), duration->value())
+                   ? QString() : m_db->lastErrorMessage();
+    });
+
+    if (dlg.exec() == QDialog::Accepted) {
+        refreshSpectacles();
+        refreshSchedule();
+    }
+}
+
+void MainWindow::openEditActor(int actorId, const QString &name)
+{
+    if (!m_user.isAdmin()) return;
+
+    QVariantMap current;
+    for (const QVariant &v : m_db->getActorsList()) {
+        const QVariantMap a = v.toMap();
+        if (a["id"].toInt() == actorId) { current = a; break; }
+    }
+    if (current.isEmpty()) {
+        QMessageBox::warning(this, tr("Ошибка"), tr("Актер не найден в базе данных."));
+        return;
+    }
+
+    const QDate latest = QDate::currentDate().addYears(-18);
+    QDate birth = current.value("birthDate").toDate();
+    if (!birth.isValid())
+        birth = QDate::fromString(current.value("birthDate").toString(), "yyyy-MM-dd");
+    if (!birth.isValid() || birth > latest) birth = latest;
+
+    FormDialog dlg(tr("Изменить данные актера: %1").arg(name), this);
+    auto *fName = dlg.addLine(tr("ФИО"));
+    fName->setText(name);
+    auto *birthEdit = dlg.addDate(tr("Дата рождения (не моложе 18 лет)"),
+                                   birth, QDate(1930, 1, 1), latest);
+    auto *role = dlg.addLine(tr("Амплуа (необязательно)"));
+    role->setText(current["role"].toString());
+    auto *rank = dlg.addLine(tr("Звание (необязательно)"));
+    rank->setText(current["rank"].toString());
+    auto *phone = dlg.addLine(tr("Номер телефона"), "79001234567");
+    phone->setText(current["phone"].toString());
+    phone->setValidator(new QRegularExpressionValidator(QRegularExpression("\\d{0,15}"), phone));
+
+    dlg.setSubmit([&]() -> QString {
+        return m_db->updateActor(actorId, fName->text(), birthEdit->date(), role->text(),
+                                 rank->text(), phone->text().toLongLong())
+                   ? QString() : m_db->lastErrorMessage();
+    });
+
+    if (dlg.exec() == QDialog::Accepted)
+        refreshActors();
+}
+
+void MainWindow::openSpectacleDetail(int spectacleId, const QString &title)
+{
+    SpectacleDetailDialog dlg(spectacleId, title, m_db, this);
     dlg.exec();
 }

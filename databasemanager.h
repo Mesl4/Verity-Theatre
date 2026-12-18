@@ -33,6 +33,10 @@ public:
     QVariantList getActorsList();
     QVariantList getRequisiteList();
 
+    // Карточка спектакля: роли с назначенными актёрами и закреплённый реквизит
+    QVariantList getSpectacleRoles(int spectacleId);
+    QVariantList getSpectacleRequisite(int spectacleId);
+
     // Авторизация и данные для ролей
     bool authenticate(const QString &login, const QString &password, UserInfo &out);
     QVariantList getMyAssignments(int actorId);          // роли конкретного актера
@@ -56,6 +60,13 @@ public:
     bool addRequest(int staffId, int requisiteCode, const QString &reason, const QDate &dueDate);
     QVariantList getRoleChoices();                       // роли всех спектаклей для назначения
     bool assignRole(int actorId, int roleId, const QString &castType, const QDate &approved);
+
+    // Изменение и удаление (удаление спектакля — только если все показы в будущем)
+    bool updateSpectacle(int spectacleId, const QString &title, const QString &genre,
+                         const QString &director, int ageRating, int duration);
+    bool updateActor(int actorId, const QString &name, const QDate &birthDate,
+                     const QString &role, const QString &rank, qlonglong phone);
+    bool deleteSpectacle(int spectacleId);
 
     // Команда, залы, пользователи
     QVariantList getPersonnel(int mode = 0);             // 0 - все, 1 - администрация, 2 - технический персонал

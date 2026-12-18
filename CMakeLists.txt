@@ -19,6 +19,8 @@ qt_add_executable(Verity
     addeventdialog.cpp
     formdialog.h
     formdialog.cpp
+    spectacledetaildialog.h
+    spectacledetaildialog.cpp
     dialogstyle.h
     logindialog.h
     logindialog.cpp

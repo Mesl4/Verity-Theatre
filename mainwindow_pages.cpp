@@ -192,25 +192,78 @@ void MainWindow::refreshSchedule()
 
 QWidget *MainWindow::makeSpectacleCard(const QVariantMap &m)
 {
+    const int spectacleId = m["id"].toInt();
+    const QString title = m["title"].toString();
+
     auto *card = makeCard(60);
-    setSearchFields(card, {{Qt::UserRole, m["title"].toString()},
+    card->setProperty("spectacleId", spectacleId);
+    card->setProperty("spectacleTitle", title);
+    card->installEventFilter(this);
+    card->setToolTip(tr("Нажмите, чтобы посмотреть роли и обеспечение реквизитом"));
+    setSearchFields(card, {{Qt::UserRole, title},
                           {Qt::UserRole + 1, m["genre"].toString()},
                           {Qt::UserRole + 2, m["director"].toString()}});
+
+    // Надписи прозрачны для мыши — тогда клик по ним доходит до карточки
+    auto label = [](const QString &text, const QString &css) {
+        auto *l = makeLabel(text, css);
+        l->setAttribute(Qt::WA_TransparentForMouseEvents);
+        return l;
+    };
+
     auto *row = new QHBoxLayout(card);
     row->setContentsMargins(16, 16, 16, 16);
     row->setSpacing(16);
 
-    row->addWidget(makeLabel(m["title"].toString(),
-                             "font-size: 14px; font-weight: bold; color: #1e293b; border: none;"), 1);
-    row->addWidget(makeLabel(tr("Длительность: %1 мин.").arg(m["duration"].toInt()),
-                             "font-size: 12px; color: #64748b; border: none;"));
+    row->addWidget(label(title,
+                         "font-size: 14px; font-weight: bold; color: #1e293b; border: none;"), 1);
 
-    auto *age = makeLabel(m["ageRating"].toString(),
-                          "background: #eff6ff; border: none; border-radius: 6px;"
-                          "font-size: 12px; font-weight: bold; color: #3b82f6;");
+    const QString genre = m["genre"].toString().trimmed();
+    if (!genre.isEmpty())
+        row->addWidget(label(tr("Жанр: %1").arg(genre),
+                             "font-size: 12px; color: #475569; border: none;"));
+
+    row->addWidget(label(tr("Длительность: %1 мин.").arg(m["duration"].toInt()),
+                         "font-size: 12px; color: #64748b; border: none;"));
+
+    auto *age = label(m["ageRating"].toString(),
+                      "background: #eff6ff; border: none; border-radius: 6px;"
+                      "font-size: 12px; font-weight: bold; color: #3b82f6;");
     age->setFixedSize(40, 24);
     age->setAlignment(Qt::AlignCenter);
     row->addWidget(age);
+
+    if (m_user.isAdmin()) {
+        auto *edit = new QPushButton(tr("Изменить"));
+        edit->setCursor(Qt::PointingHandCursor);
+        edit->setStyleSheet("QPushButton { border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px;"
+                            "              color: #1d4ed8; background: #ffffff; }"
+                            "QPushButton:hover { background: #eff6ff; }");
+        connect(edit, &QPushButton::clicked, this, [this, spectacleId, title] {
+            openEditSpectacle(spectacleId, title);
+        });
+        row->addWidget(edit);
+
+        auto *del = new QPushButton(tr("Удалить"));
+        del->setCursor(Qt::PointingHandCursor);
+        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
+                           "              color: #dc2626; background: #ffffff; }"
+                           "QPushButton:hover { background: #fef2f2; }");
+        connect(del, &QPushButton::clicked, this, [this, spectacleId, title] {
+            if (QMessageBox::question(this, tr("Удаление спектакля"),
+                                      tr("Удалить спектакль «%1»? Будут удалены его показы, "
+                                         "роли и назначения. Удаление возможно, только если "
+                                         "все показы ещё в будущем.").arg(title)) != QMessageBox::Yes)
+                return;
+            if (!m_db->deleteSpectacle(spectacleId))
+                QMessageBox::warning(this, tr("Ошибка"), m_db->lastErrorMessage());
+            else {
+                refreshSpectacles();
+                refreshSchedule();
+            }
+        });
+        row->addWidget(del);
+    }
     return card;
 }
 
@@ -237,6 +290,16 @@ QWidget *MainWindow::makeActorCard(const QVariantMap &m)
     if (m_user.role == Role::Admin) {
         const int actorId = m["id"].toInt();
         const QString actorName = m["name"].toString();
+        auto *edit = new QPushButton(tr("Изменить"));
+        edit->setCursor(Qt::PointingHandCursor);
+        edit->setStyleSheet("QPushButton { border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px;"
+                            "              color: #1d4ed8; background: #ffffff; }"
+                            "QPushButton:hover { background: #eff6ff; }");
+        connect(edit, &QPushButton::clicked, this, [this, actorId, actorName] {
+            openEditActor(actorId, actorName);
+        });
+        row->addWidget(edit);
+
         auto *assign = new QPushButton(tr("Назначить роль"));
         assign->setCursor(Qt::PointingHandCursor);
         assign->setStyleSheet("QPushButton { border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px;"

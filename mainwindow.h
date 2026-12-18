@@ -21,12 +21,16 @@ class QLabel;
 class QLineEdit;
 class QComboBox;
 class QFrame;
+class QEvent;
 
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
 public:
     MainWindow(DatabaseManager *db, const UserInfo &user, QWidget *parent = nullptr);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
     void logoutRequested();
@@ -88,6 +92,9 @@ private:
     void refreshSettings();
     void shiftPeriod(int direction);
     void openAssignRole(int actorId, const QString &actorName);
+    void openEditSpectacle(int spectacleId, const QString &title);
+    void openEditActor(int actorId, const QString &name);
+    void openSpectacleDetail(int spectacleId, const QString &title);
 
     static void clearLayout(QLayout *layout);
     static void addEmptyHint(QVBoxLayout *layout, const QString &text);

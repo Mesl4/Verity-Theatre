@@ -8,6 +8,7 @@
 #include <QComboBox>
 #include <QDate>
 #include <QDialog>
+#include <QEvent>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -546,4 +547,18 @@ void MainWindow::openAddEventDialog()
     }
 
     refreshSchedule();
+}
+
+// Клик по карточке спектакля открывает окно с ролями и обеспечением
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::MouseButtonPress) {
+        auto *card = qobject_cast<QFrame *>(watched);
+        if (card && card->objectName() == "card" && card->property("spectacleId").isValid()) {
+            openSpectacleDetail(card->property("spectacleId").toInt(),
+                                card->property("spectacleTitle").toString());
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
