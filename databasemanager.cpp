@@ -817,8 +817,9 @@ QVariantList DatabaseManager::getSpectacleRequisite(int spectacleId)
     if (!m_db.isOpen()) return list;
 
     QSqlQuery q;
-    q.prepare("SELECT r.Инвентарный_код, r.Наименование, r.Текущее_состояние, r.Материальная_ценность "
-              "FROM [OK].[dbo].[Обеспечение] o "
+    q.prepare("SELECT r.Инвентарный_код, r.Наименование, r.Текущее_состояние, "
+              "o.Количество_единиц, o.Место_расположения_на_сцене, r.Материальная_ценность "
+              "FROM [OK].[dbo].[Обеспечение_спектакля] o "
               "JOIN [OK].[dbo].[Реквизит] r ON r.Инвентарный_код = o.Инвентарный_код "
               "WHERE o.Код_спектакля = :id ORDER BY r.Наименование");
     q.bindValue(":id", spectacleId);
@@ -831,7 +832,9 @@ QVariantList DatabaseManager::getSpectacleRequisite(int spectacleId)
         m["code"] = q.value(0).toInt();
         m["name"] = q.value(1).toString();
         m["status"] = q.value(2).toString();
-        m["value"] = q.value(3).toDouble();
+        m["count"] = q.value(3).toInt();
+        m["place"] = q.value(4).toString();
+        m["value"] = q.value(5).toDouble();
         list.append(m);
     }
     return list;
@@ -927,7 +930,7 @@ bool DatabaseManager::deleteSpectacle(int spectacleId)
         execDelete("DELETE FROM [OK].[dbo].[Назначение] WHERE Код_роли IN "
                    "(SELECT Код_роли FROM [OK].[dbo].[Роль] WHERE Код_спектакля = :id)", spectacleId) &&
         execDelete("DELETE FROM [OK].[dbo].[Роль] WHERE Код_спектакля = :id", spectacleId) &&
-        execDelete("DELETE FROM [OK].[dbo].[Обеспечение] WHERE Код_спектакля = :id", spectacleId) &&
+        execDelete("DELETE FROM [OK].[dbo].[Обеспечение_спектакля] WHERE Код_спектакля = :id", spectacleId) &&
         execDelete("DELETE FROM [OK].[dbo].[Показ_спектакля] WHERE Код_спектакля = :id", spectacleId) &&
         execDelete("DELETE FROM [OK].[dbo].[Спектакль] WHERE Код_спектакля = :id", spectacleId);
 

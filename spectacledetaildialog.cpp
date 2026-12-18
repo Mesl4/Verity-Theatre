@@ -34,11 +34,12 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
     tabs->addTab(rolesTable, tr("Роли и назначения"));
 
     auto *reqTable = new QTableWidget(this);
-    reqTable->setColumnCount(4);
+    reqTable->setColumnCount(6);
     reqTable->setHorizontalHeaderLabels(
-        {tr("Код"), tr("Реквизит"), tr("Состояние"), tr("Ценность")});
+        {tr("Код"), tr("Реквизит"), tr("Состояние"), tr("Кол-во"),
+         tr("Место на сцене"), tr("Ценность")});
     fillTable(reqTable, m_db->getSpectacleRequisite(spectacleId),
-              {"code", "name", "status", "value"});
+              {"code", "name", "status", "count", "place", "value"});
     tabs->addTab(reqTable, tr("Обеспечение реквизитом"));
 
     root->addWidget(tabs);
