@@ -21,6 +21,7 @@ public:
 
     bool connectToDatabase();
     void disconnect();
+    void syncRequisiteStatuses();   // привести «свободен»/«Используется» в соответствие со связями
 
     // Расписание и показы
     QStringList getSpectaclesList();

@@ -29,7 +29,37 @@ bool DatabaseManager::connectToDatabase() {
     }
 
     qDebug() << "Успешное подключение к базе данных";
+    syncRequisiteStatuses();   // устраняем расхождения в старых данных
     return true;
+}
+
+void DatabaseManager::syncRequisiteStatuses()
+{
+    if (!m_db.isOpen()) return;
+
+    m_db.transaction();
+
+    // Есть связи с спектаклями — значит, реквизит используется
+    QSqlQuery used;
+    used.prepare("UPDATE [OK].[dbo].[Реквизит] SET Текущее_состояние = N'Используется' "
+                 "WHERE Инвентарный_код IN "
+                 "(SELECT DISTINCT Инвентарный_код FROM [OK].[dbo].[Обеспечение_спектакля]) "
+                 "AND LTRIM(RTRIM(Текущее_состояние)) = N'свободен'");
+
+    // Связей нет — свободен (но не трогаем «в ремонте» и «списан»)
+    QSqlQuery free;
+    free.prepare("UPDATE [OK].[dbo].[Реквизит] SET Текущее_состояние = N'свободен' "
+                 "WHERE Инвентарный_код NOT IN "
+                 "(SELECT DISTINCT Инвентарный_код FROM [OK].[dbo].[Обеспечение_спектакля]) "
+                 "AND LTRIM(RTRIM(Текущее_состояние)) = N'Используется'");
+
+    if (used.exec() && free.exec())
+        m_db.commit();
+    else {
+        qDebug() << "Ошибка синхронизации статусов реквизита:"
+                 << (used.lastError().isValid() ? used.lastError().text() : free.lastError().text());
+        m_db.rollback();
+    }
 }
 
 void DatabaseManager::disconnect() {
