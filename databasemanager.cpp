@@ -76,6 +76,25 @@ bool DatabaseManager::addShow(int spectacleId, const QString &date, const QStrin
     return true;
 }
 
+bool DatabaseManager::deleteShow(int spectacleId, const QString &date, const QString &time)
+{
+    if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
+
+    const QDateTime when(QDate::fromString(date, "yyyy-MM-dd"), QTime::fromString(time, "HH:mm"));
+    if (!when.isValid()) return fail("Некорректная дата или время.");
+    if (when <= QDateTime::currentDateTime())
+        return fail("Удалять можно только будущие показы.");
+
+    QSqlQuery q;
+    q.prepare("DELETE FROM [OK].[dbo].[Показ_спектакля] "
+              "WHERE Код_спектакля = :id AND Дата = CAST(:date AS date) "
+              "AND Время = CAST(:time AS time)");
+    q.bindValue(":id", spectacleId);
+    q.bindValue(":date", date);
+    q.bindValue(":time", time);
+    return execInsert(q);
+}
+
 int DatabaseManager::getSpectacleIdByName(const QString &name) {
     if (!m_db.isOpen()) return -1;
 

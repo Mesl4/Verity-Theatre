@@ -63,7 +63,10 @@ void SpectacleDetailDialog::fillTable(QTableWidget *table, const QVariantList &i
 
     if (items.isEmpty()) {
         table->setRowCount(1);
-        table->setItem(0, 0, new QTableWidgetItem(tr("Нет записей")));
+        table->setSpan(0, 0, 1, table->columnCount());
+        auto *empty = new QTableWidgetItem(tr("Нет записей"));
+        empty->setTextAlignment(Qt::AlignCenter);
+        table->setItem(0, 0, empty);
         return;
     }
 

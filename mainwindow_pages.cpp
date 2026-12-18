@@ -6,6 +6,7 @@
 #include <QAction>
 #include <algorithm>
 #include <QDate>
+#include <QDateTime>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -42,7 +43,7 @@ void MainWindow::attachStatusMenu(QFrame *card, const QVariantMap &show)
 {
     if (!m_user.canEditSchedule()) return;
     card->setContextMenuPolicy(Qt::CustomContextMenu);
-    card->setToolTip(tr("Правая кнопка мыши — сменить стадию подготовки"));
+    card->setToolTip(tr("Нажмите, чтобы открыть карточку спектакля. Правая кнопка — сменить стадию подготовки"));
     connect(card, &QWidget::customContextMenuRequested, this, [this, card, show](const QPoint &pos) {
         const QString cur = show["status"].toString().trimmed();
         const QString next = DatabaseManager::nextShowStatus(cur);
@@ -66,29 +67,65 @@ QFrame *MainWindow::makeScheduleDayCard(const QVariantMap &show)
 {
     const QString hall = show["hall"].toString().trimmed();
     const QString st = show["status"].toString().trimmed();
+    const QDateTime when(QDate::fromString(show["date"].toString(), "yyyy-MM-dd"),
+                         QTime::fromString(show["time"].toString(), "HH:mm"));
+    const bool future = when.isValid() && when > QDateTime::currentDateTime();
 
     auto *card = makeCard(58);
+    card->setProperty("spectacleId", show["spectacleId"].toInt());
+    card->setProperty("spectacleTitle", show["title"].toString());
+    card->installEventFilter(this);
+    card->setToolTip(tr("Нажмите, чтобы открыть карточку спектакля"));
+
+    // Надписи прозрачны для мыши — клик доходит до карточки
+    auto label = [](const QString &text, const QString &css) {
+        auto *l = makeLabel(text, css);
+        l->setAttribute(Qt::WA_TransparentForMouseEvents);
+        return l;
+    };
+
     auto *row = new QHBoxLayout(card);
     row->setContentsMargins(16, 8, 16, 8);
     row->setSpacing(16);
 
-    auto *time = makeLabel(show["time"].toString(),
-                           "font-size: 15px; font-weight: bold; color: #1d4ed8; border: none;");
+    auto *time = label(show["time"].toString(),
+                       "font-size: 15px; font-weight: bold; color: #1d4ed8; border: none;");
     time->setFixedWidth(60);
     row->addWidget(time);
 
-    row->addWidget(makeLabel(show["title"].toString(),
-                             "font-size: 14px; font-weight: bold; color: #1e293b; border: none;"), 1);
+    row->addWidget(label(show["title"].toString(),
+                         "font-size: 14px; font-weight: bold; color: #1e293b; border: none;"), 1);
 
     if (!st.isEmpty())
-        row->addWidget(makeLabel(st, "font-size: 12px; color: #64748b; border: none;"));
+        row->addWidget(label(st, "font-size: 12px; color: #64748b; border: none;"));
 
     const HallStyle *hs = hallStyleFor(hall);
-    row->addWidget(makeLabel(hall,
-                             QString("background: %1; border: 1px solid %2; border-radius: 6px;"
-                                     "padding: 3px 10px; font-size: 12px; font-weight: bold; color: %3;")
-                                 .arg(hs ? hs->bg : "#f1f5f9", hs ? hs->border : "#e2e8f0",
-                                      hs ? hs->title : "#334155")));
+    row->addWidget(label(hall,
+                         QString("background: %1; border: 1px solid %2; border-radius: 6px;"
+                                 "padding: 3px 10px; font-size: 12px; font-weight: bold; color: %3;")
+                             .arg(hs ? hs->bg : "#f1f5f9", hs ? hs->border : "#e2e8f0",
+                                  hs ? hs->title : "#334155")));
+
+    if (m_user.canEditSchedule() && future) {
+        auto *del = new QPushButton(tr("Удалить"));
+        del->setCursor(Qt::PointingHandCursor);
+        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
+                           "              color: #dc2626; background: #ffffff; }"
+                           "QPushButton:hover { background: #fef2f2; }");
+        connect(del, &QPushButton::clicked, this, [this, show] {
+            if (QMessageBox::question(this, tr("Удаление показа"),
+                                      tr("Удалить показ «%1» (%2, %3)?")
+                                          .arg(show["title"].toString(), show["date"].toString(),
+                                               show["time"].toString())) != QMessageBox::Yes)
+                return;
+            if (!m_db->deleteShow(show["spectacleId"].toInt(), show["date"].toString(),
+                                  show["time"].toString()))
+                QMessageBox::warning(this, tr("Ошибка"), m_db->lastErrorMessage());
+            else
+                refreshSchedule();
+        });
+        row->addWidget(del);
+    }
     return card;
 }
 
@@ -96,15 +133,29 @@ QFrame *MainWindow::makeScheduleGridCard(const QVariantMap &show)
 {
     const QString hall = show["hall"].toString().trimmed();
     const QString st = show["status"].toString().trimmed();
+    const QDateTime when(QDate::fromString(show["date"].toString(), "yyyy-MM-dd"),
+                         QTime::fromString(show["time"].toString(), "HH:mm"));
+    const bool future = when.isValid() && when > QDateTime::currentDateTime();
+
+    auto *card = makeCard(54);
+    card->setProperty("spectacleId", show["spectacleId"].toInt());
+    card->setProperty("spectacleTitle", show["title"].toString());
+    card->installEventFilter(this);
+    card->setToolTip(tr("Нажмите, чтобы открыть карточку спектакля"));
+
+    auto label = [](const QString &text, const QString &css) {
+        auto *l = makeLabel(text, css);
+        l->setAttribute(Qt::WA_TransparentForMouseEvents);
+        return l;
+    };
 
     // Строка = дата, три колонки по залам
-    auto *card = makeCard(54);
     auto *row = new QHBoxLayout(card);
     row->setContentsMargins(6, 6, 6, 6);
     row->setSpacing(12);
 
-    auto *date = makeLabel(show["date"].toString(),
-                           "font-size: 11px; font-weight: bold; color: #dc2626; border: none;");
+    auto *date = label(show["date"].toString(),
+                       "font-size: 11px; font-weight: bold; color: #dc2626; border: none;");
     date->setFixedWidth(60);
     date->setAlignment(Qt::AlignCenter);
     row->addWidget(date);
@@ -112,6 +163,7 @@ QFrame *MainWindow::makeScheduleGridCard(const QVariantMap &show)
     for (const HallStyle &hs : halls()) {
         auto *cell = new QFrame;
         cell->setObjectName("cell");
+        cell->setAttribute(Qt::WA_TransparentForMouseEvents);
 
         if (hall == hs.name) {
             cell->setStyleSheet(QString("QFrame#cell { background: %1; border: 1px solid %2; border-radius: 6px; }")
@@ -119,16 +171,37 @@ QFrame *MainWindow::makeScheduleGridCard(const QVariantMap &show)
             auto *cl = new QVBoxLayout(cell);
             cl->setContentsMargins(10, 0, 0, 0);
             cl->setSpacing(1);
-            cl->addWidget(makeLabel(show["title"].toString(),
-                                    QString("font-size: 12px; font-weight: bold; color: %1; border: none;")
-                                        .arg(hs.title)));
-            cl->addWidget(makeLabel(st.isEmpty() ? show["time"].toString()
-                                                 : show["time"].toString() + " · " + st,
-                                    QString("font-size: 10px; color: %1; border: none;").arg(hs.time)));
+            cl->addWidget(label(show["title"].toString(),
+                                QString("font-size: 12px; font-weight: bold; color: %1; border: none;")
+                                    .arg(hs.title)));
+            cl->addWidget(label(st.isEmpty() ? show["time"].toString()
+                                             : show["time"].toString() + " · " + st,
+                                QString("font-size: 10px; color: %1; border: none;").arg(hs.time)));
         } else {
             cell->setStyleSheet("QFrame#cell { background: #f8fafc; border: none; border-radius: 6px; }");
         }
         row->addWidget(cell, 1);
+    }
+
+    if (m_user.canEditSchedule() && future) {
+        auto *del = new QPushButton(tr("Удалить"));
+        del->setCursor(Qt::PointingHandCursor);
+        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
+                           "              color: #dc2626; background: #ffffff; }"
+                           "QPushButton:hover { background: #fef2f2; }");
+        connect(del, &QPushButton::clicked, this, [this, show] {
+            if (QMessageBox::question(this, tr("Удаление показа"),
+                                      tr("Удалить показ «%1» (%2, %3)?")
+                                          .arg(show["title"].toString(), show["date"].toString(),
+                                               show["time"].toString())) != QMessageBox::Yes)
+                return;
+            if (!m_db->deleteShow(show["spectacleId"].toInt(), show["date"].toString(),
+                                  show["time"].toString()))
+                QMessageBox::warning(this, tr("Ошибка"), m_db->lastErrorMessage());
+            else
+                refreshSchedule();
+        });
+        row->addWidget(del);
     }
     return card;
 }

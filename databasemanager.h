@@ -25,6 +25,7 @@ public:
     // Расписание и показы
     QStringList getSpectaclesList();
     bool addShow(int spectacleId, const QString &date, const QString &time, const QString &hall);
+    bool deleteShow(int spectacleId, const QString &date, const QString &time);  // только будущие показы
     int getSpectacleIdByName(const QString &name);
     QVariantList getShowsList();
 

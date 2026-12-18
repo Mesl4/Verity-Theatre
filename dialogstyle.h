@@ -43,7 +43,22 @@ inline QString dialogStyleSheet()
         "QScrollBar::handle:horizontal { background: #cbd5e1; min-width: 28px; border-radius: 5px; }"
         "QScrollBar::handle:horizontal:hover { background: #94a3b8; }"
         "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; border: none; }"
-        "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }");
+        "QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }"
+        "QTabWidget::pane { background: #ffffff; border: 1px solid #dbe3ef; border-radius: 8px; top: -1px; }"
+        "QTabBar::tab { background: #f1f5f9; color: #475569; font-size: 12px; padding: 8px 14px;"
+        "   border: 1px solid #dbe3ef; border-bottom: none; border-top-left-radius: 6px;"
+        "   border-top-right-radius: 6px; margin-right: 2px; }"
+        "QTabBar::tab:selected { background: #ffffff; color: #1d4ed8; font-weight: 600; }"
+        "QTabBar::tab:hover:!selected { background: #e0e7ff; }"
+        "QTableWidget, QTableView { background: #ffffff; color: #0f172a; border: 1px solid #e2e8f0;"
+        "   border-radius: 6px; gridline-color: #e2e8f0; selection-background-color: #dbeafe;"
+        "   selection-color: #0f172a; }"
+        "QHeaderView::section { background: #f8fafc; color: #334155; padding: 6px 8px;"
+        "   border: none; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;"
+        "   font-weight: 600; }"
+        "QTableCornerButton::section { background: #f8fafc; border: none; }"
+        "QTableWidget::item { padding: 4px 6px; border: none; background: #ffffff; color: #0f172a; }"
+        "QTableWidget::item:selected { background: #dbeafe; color: #0f172a; }");
 }
 
 #endif // DIALOGSTYLE_H
