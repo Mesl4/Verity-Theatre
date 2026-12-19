@@ -14,6 +14,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStackedWidget>
@@ -561,6 +562,10 @@ void MainWindow::openAddEventDialog()
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::MouseButtonPress) {
+        auto *mouse = static_cast<QMouseEvent *>(event);
+        if (mouse->button() != Qt::LeftButton)
+            return QMainWindow::eventFilter(watched, event);   // правый клик — меню стадий
+
         auto *card = qobject_cast<QFrame *>(watched);
         if (card && card->objectName() == "card" && card->property("spectacleId").isValid()) {
             openSpectacleDetail(card->property("spectacleId").toInt(),

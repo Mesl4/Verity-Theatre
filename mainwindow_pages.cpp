@@ -75,7 +75,7 @@ QFrame *MainWindow::makeScheduleDayCard(const QVariantMap &show)
     card->setProperty("spectacleId", show["spectacleId"].toInt());
     card->setProperty("spectacleTitle", show["title"].toString());
     card->installEventFilter(this);
-    card->setToolTip(tr("Нажмите, чтобы открыть карточку спектакля"));
+    card->setToolTip(tr("Левая кнопка — карточка спектакля. Правая кнопка — сменить стадию подготовки"));
 
     // Надписи прозрачны для мыши — клик доходит до карточки
     auto label = [](const QString &text, const QString &css) {
@@ -141,7 +141,7 @@ QFrame *MainWindow::makeScheduleGridCard(const QVariantMap &show)
     card->setProperty("spectacleId", show["spectacleId"].toInt());
     card->setProperty("spectacleTitle", show["title"].toString());
     card->installEventFilter(this);
-    card->setToolTip(tr("Нажмите, чтобы открыть карточку спектакля"));
+    card->setToolTip(tr("Левая кнопка — карточка спектакля. Правая кнопка — сменить стадию подготовки"));
 
     auto label = [](const QString &text, const QString &css) {
         auto *l = makeLabel(text, css);
