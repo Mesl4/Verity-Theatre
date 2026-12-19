@@ -39,7 +39,7 @@ public:
     // Карточка спектакля: роли с назначенными актёрами и закреплённый реквизит
     QVariantList getSpectacleRoles(int spectacleId);
     QVariantList getSpectacleRoleChoices(int spectacleId);   // только роли этого спектакля
-    bool addSpectacleRole(int spectacleId, const QString &name);
+    bool addSpectacleRole(int spectacleId, const QString &name, const QString &roleType);
     QVariantList getSpectacleRequisite(int spectacleId);
     bool unassignRole(int actorId, int roleId);
     bool linkRequisite(int spectacleId, int requisiteCode, int count, const QString &place);

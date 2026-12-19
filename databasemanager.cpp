@@ -927,21 +927,25 @@ QVariantList DatabaseManager::getSpectacleRoleChoices(int spectacleId)
     return list;
 }
 
-bool DatabaseManager::addSpectacleRole(int spectacleId, const QString &name)
+bool DatabaseManager::addSpectacleRole(int spectacleId, const QString &name, const QString &roleType)
 {
     if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
     if (name.trimmed().isEmpty()) return fail("Введите название роли.");
+    if (roleType != "Основная" && roleType != "Дублер")
+        return fail("Тип роли должен быть «Основная» или «Дублер».");
     if (exists("SELECT COUNT(*) FROM [OK].[dbo].[Роль] "
                "WHERE Код_спектакля = :s AND LTRIM(RTRIM(Название_роли)) = :n",
                {{"s", spectacleId}, {"n", name.trimmed()}}))
         return fail("Роль с таким названием уже есть у этого спектакля.");
 
     QSqlQuery q;
-    q.prepare("INSERT INTO [OK].[dbo].[Роль] (Код_роли, Название_роли, Код_спектакля) "
-              "VALUES (:id, :n, :s)");
+    q.prepare("INSERT INTO [OK].[dbo].[Роль] "
+              "(Код_роли, Название_роли, Код_спектакля, Тип_роли) "
+              "VALUES (:id, :n, :s, :t)");
     q.bindValue(":id", nextId("Роль", "Код_роли"));
     q.bindValue(":n", name.trimmed());
     q.bindValue(":s", spectacleId);
+    q.bindValue(":t", roleType);
     return execInsert(q);
 }
 

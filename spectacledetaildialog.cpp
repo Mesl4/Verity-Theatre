@@ -92,8 +92,9 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
     connect(addRoleBtn, &QPushButton::clicked, this, [this] {
         FormDialog dlg(tr("Новая роль спектакля"), this);
         auto *name = dlg.addLine(tr("Название роли"));
+        auto *type = dlg.addCombo(tr("Тип роли"), {"Основная", "Дублер"});
         dlg.setSubmit([&]() -> QString {
-            return m_db->addSpectacleRole(m_spectacleId, name->text())
+            return m_db->addSpectacleRole(m_spectacleId, name->text(), type->currentText())
                        ? QString() : m_db->lastErrorMessage();
         });
         if (dlg.exec() == QDialog::Accepted) reload();
