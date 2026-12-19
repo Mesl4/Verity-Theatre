@@ -32,7 +32,9 @@ FormDialog::FormDialog(const QString &title, QWidget *parent)
 
     m_error = new QLabel;
     m_error->setWordWrap(true);
-    m_error->setStyleSheet("font-size: 12px; color: #dc2626;");
+    m_error->setStyleSheet("font-size: 12px; font-weight: 600; color: #b91c1c;"
+                           "background: #fef2f2; border: 1px solid #fecaca;"
+                           "border-radius: 6px; padding: 6px 8px;");
     m_error->hide();
     root->addWidget(m_error);
 

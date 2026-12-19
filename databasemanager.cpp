@@ -909,6 +909,24 @@ QVariantList DatabaseManager::getSpectacleRequisite(int spectacleId)
     return list;
 }
 
+QVariantList DatabaseManager::getSpectacleRoleChoices(int spectacleId)
+{
+    QVariantList list;
+    if (!m_db.isOpen()) return list;
+
+    QSqlQuery q;
+    q.prepare("SELECT Код_роли, Название_роли FROM [OK].[dbo].[Роль] "
+              "WHERE Код_спектакля = :id ORDER BY Название_роли");
+    q.bindValue(":id", spectacleId);
+    while (q.next()) {
+        QVariantMap m;
+        m["id"] = q.value(0).toInt();
+        m["role"] = q.value(1).toString();
+        list.append(m);
+    }
+    return list;
+}
+
 bool DatabaseManager::unassignRole(int actorId, int roleId)
 {
     if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");

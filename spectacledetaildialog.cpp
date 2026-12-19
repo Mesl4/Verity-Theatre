@@ -88,10 +88,16 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
     // Назначить роль
     connect(assignBtn, &QPushButton::clicked, this, [this] {
         const QVariantList actors = m_db->getActorsList();
-        const QVariantList roles = m_db->getRoleChoices();
-        if (actors.isEmpty() || roles.isEmpty()) {
+        const QVariantList roles = m_db->getSpectacleRoleChoices(m_spectacleId);
+        if (actors.isEmpty()) {
             QMessageBox::information(this, tr("Назначение роли"),
-                                     tr("В базе должны быть актёры и роли спектаклей."));
+                                     tr("В базе нет актёров."));
+            return;
+        }
+        if (roles.isEmpty()) {
+            QMessageBox::information(this, tr("Назначение роли"),
+                                     tr("У этого спектакля нет ролей. "
+                                        "Сначала добавьте роли в базу данных."));
             return;
         }
 
@@ -101,11 +107,10 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
             const QVariantMap a = v.toMap();
             actor->addItem(a["name"].toString(), a["id"].toInt());
         }
-        auto *role = dlg.addCombo(tr("Роль"));
+        auto *role = dlg.addCombo(tr("Роль спектакля"));
         for (const QVariant &v : roles) {
             const QVariantMap r = v.toMap();
-            role->addItem(tr("%1 — %2").arg(r["spectacle"].toString(), r["role"].toString()),
-                          r["id"].toInt());
+            role->addItem(r["role"].toString(), r["id"].toInt());
         }
         auto *cast = dlg.addCombo(tr("Тип состава"), {"Основной", "Запасной"});
         const QDate yesterday = QDate::currentDate().addDays(-1);
