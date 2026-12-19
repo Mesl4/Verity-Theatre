@@ -918,6 +918,10 @@ QVariantList DatabaseManager::getSpectacleRoleChoices(int spectacleId)
     q.prepare("SELECT Код_роли, Название_роли FROM [OK].[dbo].[Роль] "
               "WHERE Код_спектакля = :id ORDER BY Название_роли");
     q.bindValue(":id", spectacleId);
+    if (!q.exec()) {
+        qDebug() << "Ошибка загрузки ролей спектакля:" << q.lastError().text();
+        return list;
+    }
     while (q.next()) {
         QVariantMap m;
         m["id"] = q.value(0).toInt();
