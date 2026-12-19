@@ -486,16 +486,20 @@ QWidget *MainWindow::makeRequisiteCard(const QVariantMap &m)
     row->addWidget(makeLabel(m["name"].toString(),
                              "font-size: 14px; font-weight: bold; color: #1e293b; border: none;"), 1);
 
-    QStringList usage;
-    for (const QVariant &v : m_db->getRequisiteUsage(m["code"].toInt()))
-        usage.append(v.toString());
-    QString usageText = usage.isEmpty()
-                      ? tr("Не используется")
-                      : tr("Используется в: %1").arg(usage.join(", "));
-    if (usageText.size() > 70)
-        usageText = usageText.left(67) + QStringLiteral("…");
-    row->addWidget(makeLabel(usageText,
-                             "font-size: 11px; color: #64748b; border: none;"));
+    // Для «списан» и «в ремонте» связь из архива не означает текущее использование
+    const QString status = m["status"].toString().trimmed();
+    if (status != "списан" && status != "в ремонте") {
+        QStringList usage;
+        for (const QVariant &v : m_db->getRequisiteUsage(m["code"].toInt()))
+            usage.append(v.toString());
+        QString usageText = usage.isEmpty()
+                          ? tr("Не используется")
+                          : tr("Используется в: %1").arg(usage.join(", "));
+        if (usageText.size() > 70)
+            usageText = usageText.left(67) + QStringLiteral("…");
+        row->addWidget(makeLabel(usageText,
+                                 "font-size: 11px; color: #64748b; border: none;"));
+    }
 
     row->addWidget(makeLabel(tr("Статус: %1").arg(m["status"].toString()),
                              "font-size: 12px; font-weight: bold; color: #d97706; border: none;"));

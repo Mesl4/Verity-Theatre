@@ -297,6 +297,6 @@ void MainWindow::openEditActor(int actorId, const QString &name)
 
 void MainWindow::openSpectacleDetail(int spectacleId, const QString &title)
 {
-    SpectacleDetailDialog dlg(spectacleId, title, m_db, this);
+    SpectacleDetailDialog dlg(spectacleId, title, m_db, m_user.canEditSchedule(), this);
     dlg.exec();
 }

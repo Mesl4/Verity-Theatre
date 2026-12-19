@@ -21,8 +21,8 @@
 #include <QVariantMap>
 
 SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &title,
-                                             DatabaseManager *db, QWidget *parent)
-    : QDialog(parent), m_db(db), m_spectacleId(spectacleId)
+                                             DatabaseManager *db, bool editable, QWidget *parent)
+    : QDialog(parent), m_db(db), m_spectacleId(spectacleId), m_editable(editable)
 {
     setWindowTitle(tr("%1 — состав и обеспечение").arg(title));
     setModal(true);
@@ -75,6 +75,14 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
     reqButtons->addStretch();
     reqLayout->addLayout(reqButtons);
     tabs->addTab(reqPage, tr("Обеспечение реквизитом"));
+
+    if (!m_editable) {
+        addRoleBtn->hide();
+        assignBtn->hide();
+        unassignBtn->hide();
+        linkBtn->hide();
+        unlinkBtn->hide();
+    }
 
     root->addWidget(tabs);
 
