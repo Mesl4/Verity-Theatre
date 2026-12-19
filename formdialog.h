@@ -23,7 +23,10 @@ public:
     explicit FormDialog(const QString &title, QWidget *parent = nullptr);
 
     QLineEdit *addLine(const QString &label, const QString &placeholder = QString());
+    QLineEdit *addLineValue(const QString &label, const QString &value,
+                            const QString &placeholder = QString());
     QComboBox *addCombo(const QString &label, const QStringList &items = {});
+    QComboBox *addComboValue(const QString &label, const QStringList &items, const QString &current);
     QSpinBox *addSpin(const QString &label, int min, int max, int value);
     QDateEdit *addDate(const QString &label, const QDate &value, const QDate &min, const QDate &max);
 

@@ -70,11 +70,28 @@ QLineEdit *FormDialog::addLine(const QString &label, const QString &placeholder)
     return e;
 }
 
+QLineEdit *FormDialog::addLineValue(const QString &label, const QString &value,
+                                    const QString &placeholder)
+{
+    auto *e = addLine(label, placeholder);
+    e->setText(value);
+    return e;
+}
+
 QComboBox *FormDialog::addCombo(const QString &label, const QStringList &items)
 {
     auto *c = new QComboBox;
     c->addItems(items);
     addRow(label, c);
+    return c;
+}
+
+QComboBox *FormDialog::addComboValue(const QString &label, const QStringList &items,
+                                     const QString &current)
+{
+    auto *c = addCombo(label, items);
+    const int index = c->findText(current);
+    if (index >= 0) c->setCurrentIndex(index);
     return c;
 }
 

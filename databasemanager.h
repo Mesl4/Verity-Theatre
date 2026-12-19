@@ -33,8 +33,7 @@ public:
     // Вкладки (Спектакли, Актеры, Реквизит)
     QVariantList getRepertoireList();
     QVariantList getActorsList();
-    QVariantList getRequisiteList();
-    QVariantList getRequisiteUsage(int requisiteCode);   // в каких спектаклях используется
+    QVariantList getRequisiteList();   // поле usage — спектакли, где используется реквизит
 
     // Карточка спектакля: роли с назначенными актёрами и закреплённый реквизит
     QVariantList getSpectacleRoles(int spectacleId);

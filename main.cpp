@@ -16,6 +16,9 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    // Явное приведение статусов реквизита в соответствие со связями (после обновления схемы)
+    dbManager.syncRequisiteStatuses();
+
     // Цикл: вход -> работа -> (выход из учетной записи -> снова вход)
     while (true) {
         LoginDialog login(&dbManager);

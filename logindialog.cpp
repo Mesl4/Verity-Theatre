@@ -1,8 +1,8 @@
 #include "logindialog.h"
 #include "databasemanager.h"
+#include "dialogstyle.h"
 
 #include <QLabel>
-#include <QPalette>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -12,23 +12,11 @@ LoginDialog::LoginDialog(DatabaseManager *db, QWidget *parent)
 {
     setWindowTitle(tr("Verity — Вход"));
     setFixedWidth(380);
-    setStyleSheet(
-        "QDialog { background: #f4f7fb; }"
-        "QFrame#panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; }"
-        "QLineEdit { padding: 9px; border: 1px solid #e2e8f0; border-radius: 6px; background: #ffffff;"
-        "            color: #000000; }"
-        "QLineEdit:focus { border: 1px solid #3b82f6; }"
-        "QPushButton#enter { background: #3b82f6; color: white; font-weight: bold; border: none;"
-        "                    border-radius: 6px; padding: 10px; }"
-        "QPushButton#enter:hover { background: #2563eb; }");
-
-    QPalette pal = palette();
-    pal.setColor(QPalette::Window, QColor("#f4f7fb"));
-    pal.setColor(QPalette::WindowText, Qt::black);
-    pal.setColor(QPalette::Base, Qt::white);
-    pal.setColor(QPalette::Text, Qt::black);
-    pal.setColor(QPalette::PlaceholderText, QColor("#64748b"));
-    setPalette(pal);
+    setStyleSheet(dialogStyleSheet() +
+                  "QDialog { background: #f4f7fb; }"
+                  "QPushButton#enter { background: #3b82f6; color: #ffffff; font-weight: 600;"
+                  "   border: 1px solid #3b82f6; border-radius: 7px; padding: 10px; }"
+                  "QPushButton#enter:hover { background: #2563eb; }");
 
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(24, 24, 24, 24);

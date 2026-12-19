@@ -179,7 +179,7 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
         auto *req = dlg.addCombo(tr("Реквизит (только «свободен»)"));
         for (const QVariant &v : m_db->getRequisiteList()) {
             const QVariantMap r = v.toMap();
-            if (r["status"].toString().trimmed() == "свободен")
+            if (r["status"].toString().trimmed() == dom::StateFree)
                 req->addItem(tr("%1 (№ %2)").arg(r["name"].toString()).arg(r["code"].toInt()),
                              r["code"].toInt());
         }

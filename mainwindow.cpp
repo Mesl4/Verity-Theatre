@@ -302,13 +302,11 @@ QWidget *MainWindow::buildListPage(const QString &title, QVBoxLayout *&listLayou
         search->setClearButtonEnabled(true);
         auto *filter = new QComboBox(page);
         filter->setObjectName("listSearchFilter");
-        QList<QPair<int, int>> roles;
+        QList<int> fields;
         const int fieldCount = qMin(searchFields.size(), 3);
         for (int i = 0; i < fieldCount; ++i) {
-            const auto &searchField = searchFields.at(i);
-            const int role = Qt::UserRole + i;
-            filter->addItem(searchField.first, role);
-            roles.append(qMakePair(role, searchField.second));
+            filter->addItem(searchFields.at(i).first, Qt::UserRole + i);
+            fields.append(searchFields.at(i).second);
         }
         if (searchFields.isEmpty()) filter->hide();
         auto *searchRow = new QHBoxLayout;
@@ -320,7 +318,7 @@ QWidget *MainWindow::buildListPage(const QString &title, QVBoxLayout *&listLayou
         summary->hide();
         lay->addLayout(searchRow);
         lay->addWidget(summary);
-        m_listSearches.insert(listLayout, {search, filter, summary, roles});
+        m_listSearches.insert(listLayout, {search, filter, summary, fields});
         connect(search, &QLineEdit::textChanged, page, [this, layout = listLayout] {
             applyListSearch(layout);
         });
@@ -341,14 +339,11 @@ void MainWindow::applyListSearch(QVBoxLayout *layout)
         return text.toCaseFolded().replace(QChar(0x0451), QChar(0x0435)).simplified();
     };
     const QStringList words = normalize(it->field->text()).split(' ', Qt::SkipEmptyParts);
-    const int selectedRole = it->filter->currentData().toInt();
-    int selectedField = -1;
-    for (const auto &role : it->roles) {
-        if (role.first == selectedRole) {
-            selectedField = role.second;
-            break;
-        }
-    }
+    const int index = it->filter->currentIndex();
+    const bool hasFields = index >= 0 && index < it->fields.size();
+    const QString propertyName = hasFields
+        ? QString("search_%1").arg(Qt::UserRole + index) : QString();
+
     int total = 0;
     int matched = 0;
     for (int i = 0; i < layout->count(); ++i) {
@@ -356,14 +351,11 @@ void MainWindow::applyListSearch(QVBoxLayout *layout)
         if (!card || card->objectName() != "card") continue;
         ++total;
         QStringList texts;
-        for (int fieldIndex = 0; fieldIndex < it->roles.size(); ++fieldIndex) {
-            const int fieldRole = it->roles.at(fieldIndex).first;
-            if (selectedField >= 0 && it->roles.at(fieldIndex).second != selectedField) continue;
-            const QString fieldText = card->property(qPrintable(QString("search_%1").arg(fieldRole))).toString();
-            if (!fieldText.isEmpty()) texts.append(fieldText);
-        }
-        if (it->roles.isEmpty()) {
-            for (const QLabel *label : card->findChildren<QLabel *>()) texts.append(label->text());
+        if (hasFields) {
+            texts.append(card->property(qPrintable(propertyName)).toString());
+        } else {
+            for (const QLabel *label : card->findChildren<QLabel *>())
+                texts.append(label->text());
         }
         const QString text = normalize(texts.join(' '));
         const bool matches = std::all_of(words.cbegin(), words.cend(), [&text](const QString &word) {

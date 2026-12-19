@@ -75,7 +75,7 @@ private:
         QLineEdit *field;
         QComboBox *filter;
         QLabel *summary;
-        QList<QPair<int, int>> roles;
+        QList<int> fields;   // поле для каждого пункта комбобокса
     };
     QHash<QVBoxLayout *, ListSearch> m_listSearches;
 

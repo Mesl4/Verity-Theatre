@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "databasemanager.h"
+#include "domain.h"
 #include "formdialog.h"
 #include "spectacledetaildialog.h"
 
@@ -115,7 +116,7 @@ void MainWindow::openAddRequisite()
     FormDialog dlg(tr("Новый реквизит"), this);
     auto *name = dlg.addLine(tr("Наименование"));
     auto *desc = dlg.addLine(tr("Описание (необязательно)"));
-    auto *state = dlg.addCombo(tr("Текущее состояние"), {"свободен", "Используется", "в ремонте", "списан"});
+    auto *state = dlg.addCombo(tr("Текущее состояние"), {dom::StateFree, dom::StateUsed, dom::StateRepair, dom::StateWrittenOff});
     auto *value = dlg.addSpin(tr("Материальная ценность (больше 0)"), 1, 100000000, 1000);
 
     dlg.setSubmit([&]() -> QString {
@@ -155,7 +156,7 @@ void MainWindow::openCreateRequest()
     auto *item = dlg.addCombo(tr("Реквизит (доступен только «свободен»)"));
     for (const QVariant &v : items) {
         const QVariantMap r = v.toMap();
-        if (r["status"].toString().trimmed() == "свободен")
+        if (r["status"].toString().trimmed() == dom::StateFree)
             item->addItem(tr("%1  (№ %2)").arg(r["name"].toString()).arg(r["code"].toInt()), r["code"].toInt());
     }
     if (item->count() == 0) {
@@ -228,15 +229,11 @@ void MainWindow::openEditSpectacle(int spectacleId, const QString &title)
     }
 
     FormDialog dlg(tr("Изменить спектакль: %1").arg(title), this);
-    auto *fTitle = dlg.addLine(tr("Название"));
-    fTitle->setText(current["title"].toString());
-    auto *genre = dlg.addLine(tr("Жанр"));
-    genre->setText(current["genre"].toString());
-    auto *director = dlg.addLine(tr("Режиссер-постановщик"));
-    director->setText(current["director"].toString());
-    auto *age = dlg.addCombo(tr("Возрастной ценз"), {"0+", "6+", "12+", "16+", "18+"});
-    const int ageIndex = age->findText(current["ageRating"].toString());
-    if (ageIndex >= 0) age->setCurrentIndex(ageIndex);
+    auto *fTitle = dlg.addLineValue(tr("Название"), current["title"].toString());
+    auto *genre = dlg.addLineValue(tr("Жанр"), current["genre"].toString());
+    auto *director = dlg.addLineValue(tr("Режиссер-постановщик"), current["director"].toString());
+    auto *age = dlg.addComboValue(tr("Возрастной ценз"), {"0+", "6+", "12+", "16+", "18+"},
+                                  current["ageRating"].toString());
     auto *duration = dlg.addSpin(tr("Длительность, минут (30–200)"), 30, 200, 90);
     duration->setValue(current["duration"].toInt());
 
@@ -273,16 +270,12 @@ void MainWindow::openEditActor(int actorId, const QString &name)
     if (!birth.isValid() || birth > latest) birth = latest;
 
     FormDialog dlg(tr("Изменить данные актера: %1").arg(name), this);
-    auto *fName = dlg.addLine(tr("ФИО"));
-    fName->setText(name);
+    auto *fName = dlg.addLineValue(tr("ФИО"), name);
     auto *birthEdit = dlg.addDate(tr("Дата рождения (не моложе 18 лет)"),
                                    birth, QDate(1930, 1, 1), latest);
-    auto *role = dlg.addLine(tr("Амплуа (необязательно)"));
-    role->setText(current["role"].toString());
-    auto *rank = dlg.addLine(tr("Звание (необязательно)"));
-    rank->setText(current["rank"].toString());
-    auto *phone = dlg.addLine(tr("Номер телефона"), "79001234567");
-    phone->setText(current["phone"].toString());
+    auto *role = dlg.addLineValue(tr("Амплуа (необязательно)"), current["role"].toString());
+    auto *rank = dlg.addLineValue(tr("Звание (необязательно)"), current["rank"].toString());
+    auto *phone = dlg.addLineValue(tr("Номер телефона"), current["phone"].toString(), "79001234567");
     phone->setValidator(new QRegularExpressionValidator(QRegularExpression("\\d{0,15}"), phone));
 
     dlg.setSubmit([&]() -> QString {

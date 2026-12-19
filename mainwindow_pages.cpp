@@ -67,8 +67,7 @@ QFrame *MainWindow::makeScheduleDayCard(const QVariantMap &show)
 {
     const QString hall = show["hall"].toString().trimmed();
     const QString st = show["status"].toString().trimmed();
-    const QDateTime when(QDate::fromString(show["date"].toString(), "yyyy-MM-dd"),
-                         QTime::fromString(show["time"].toString(), "HH:mm"));
+    const QDateTime when = parseShowDateTime(show["date"].toString(), show["time"].toString());
     const bool future = when.isValid() && when > QDateTime::currentDateTime();
 
     auto *card = makeCard(58);
@@ -78,45 +77,35 @@ QFrame *MainWindow::makeScheduleDayCard(const QVariantMap &show)
     card->setToolTip(tr("Левая кнопка — карточка спектакля. Правая кнопка — сменить стадию подготовки"));
 
     // Надписи прозрачны для мыши — клик доходит до карточки
-    auto label = [](const QString &text, const QString &css) {
-        auto *l = makeLabel(text, css);
-        l->setAttribute(Qt::WA_TransparentForMouseEvents);
-        return l;
-    };
-
     auto *row = new QHBoxLayout(card);
     row->setContentsMargins(16, 8, 16, 8);
     row->setSpacing(16);
 
-    auto *time = label(show["time"].toString(),
+    auto *time = makeTransparentLabel(show["time"].toString(),
                        "font-size: 15px; font-weight: bold; color: #1d4ed8; border: none;");
     time->setFixedWidth(60);
     row->addWidget(time);
 
-    row->addWidget(label(show["title"].toString(),
+    row->addWidget(makeTransparentLabel(show["title"].toString(),
                          "font-size: 14px; font-weight: bold; color: #1e293b; border: none;"), 1);
 
     if (!st.isEmpty())
-        row->addWidget(label(st, "font-size: 12px; color: #64748b; border: none;"));
+        row->addWidget(makeTransparentLabel(st, "font-size: 12px; color: #64748b; border: none;"));
 
     const HallStyle *hs = hallStyleFor(hall);
-    row->addWidget(label(hall,
+    row->addWidget(makeTransparentLabel(hall,
                          QString("background: %1; border: 1px solid %2; border-radius: 6px;"
                                  "padding: 3px 10px; font-size: 12px; font-weight: bold; color: %3;")
                              .arg(hs ? hs->bg : "#f1f5f9", hs ? hs->border : "#e2e8f0",
                                   hs ? hs->title : "#334155")));
 
     if (m_user.canEditSchedule() && future) {
-        auto *del = new QPushButton(tr("Удалить"));
-        del->setCursor(Qt::PointingHandCursor);
-        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
-                           "              color: #dc2626; background: #ffffff; }"
-                           "QPushButton:hover { background: #fef2f2; }");
+        auto *del = makeButton(tr("Удалить"), ButtonKind::Delete);
         connect(del, &QPushButton::clicked, this, [this, show] {
-            if (QMessageBox::question(this, tr("Удаление показа"),
+            if (!confirmAction(this, tr("Удаление показа"),
                                       tr("Удалить показ «%1» (%2, %3)?")
                                           .arg(show["title"].toString(), show["date"].toString(),
-                                               show["time"].toString())) != QMessageBox::Yes)
+                                               show["time"].toString())))
                 return;
             if (!m_db->deleteShow(show["spectacleId"].toInt(), show["date"].toString(),
                                   show["time"].toString()))
@@ -133,8 +122,7 @@ QFrame *MainWindow::makeScheduleGridCard(const QVariantMap &show)
 {
     const QString hall = show["hall"].toString().trimmed();
     const QString st = show["status"].toString().trimmed();
-    const QDateTime when(QDate::fromString(show["date"].toString(), "yyyy-MM-dd"),
-                         QTime::fromString(show["time"].toString(), "HH:mm"));
+    const QDateTime when = parseShowDateTime(show["date"].toString(), show["time"].toString());
     const bool future = when.isValid() && when > QDateTime::currentDateTime();
 
     auto *card = makeCard(54);
@@ -143,18 +131,12 @@ QFrame *MainWindow::makeScheduleGridCard(const QVariantMap &show)
     card->installEventFilter(this);
     card->setToolTip(tr("Левая кнопка — карточка спектакля. Правая кнопка — сменить стадию подготовки"));
 
-    auto label = [](const QString &text, const QString &css) {
-        auto *l = makeLabel(text, css);
-        l->setAttribute(Qt::WA_TransparentForMouseEvents);
-        return l;
-    };
-
     // Строка = дата, три колонки по залам
     auto *row = new QHBoxLayout(card);
     row->setContentsMargins(6, 6, 6, 6);
     row->setSpacing(12);
 
-    auto *date = label(show["date"].toString(),
+    auto *date = makeTransparentLabel(show["date"].toString(),
                        "font-size: 11px; font-weight: bold; color: #dc2626; border: none;");
     date->setFixedWidth(60);
     date->setAlignment(Qt::AlignCenter);
@@ -171,10 +153,10 @@ QFrame *MainWindow::makeScheduleGridCard(const QVariantMap &show)
             auto *cl = new QVBoxLayout(cell);
             cl->setContentsMargins(10, 0, 0, 0);
             cl->setSpacing(1);
-            cl->addWidget(label(show["title"].toString(),
+            cl->addWidget(makeTransparentLabel(show["title"].toString(),
                                 QString("font-size: 12px; font-weight: bold; color: %1; border: none;")
                                     .arg(hs.title)));
-            cl->addWidget(label(st.isEmpty() ? show["time"].toString()
+            cl->addWidget(makeTransparentLabel(st.isEmpty() ? show["time"].toString()
                                              : show["time"].toString() + " · " + st,
                                 QString("font-size: 10px; color: %1; border: none;").arg(hs.time)));
         } else {
@@ -184,16 +166,12 @@ QFrame *MainWindow::makeScheduleGridCard(const QVariantMap &show)
     }
 
     if (m_user.canEditSchedule() && future) {
-        auto *del = new QPushButton(tr("Удалить"));
-        del->setCursor(Qt::PointingHandCursor);
-        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
-                           "              color: #dc2626; background: #ffffff; }"
-                           "QPushButton:hover { background: #fef2f2; }");
+        auto *del = makeButton(tr("Удалить"), ButtonKind::Delete);
         connect(del, &QPushButton::clicked, this, [this, show] {
-            if (QMessageBox::question(this, tr("Удаление показа"),
+            if (!confirmAction(this, tr("Удаление показа"),
                                       tr("Удалить показ «%1» (%2, %3)?")
                                           .arg(show["title"].toString(), show["date"].toString(),
-                                               show["time"].toString())) != QMessageBox::Yes)
+                                               show["time"].toString())))
                 return;
             if (!m_db->deleteShow(show["spectacleId"].toInt(), show["date"].toString(),
                                   show["time"].toString()))
@@ -284,16 +262,12 @@ QWidget *MainWindow::makeAfishaCard(const QVariantMap &show)
                                       hs ? hs->title : "#334155")));
 
     if (m_user.isAdmin()) {
-        auto *del = new QPushButton(tr("Удалить"));
-        del->setCursor(Qt::PointingHandCursor);
-        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
-                           "              color: #dc2626; background: #ffffff; }"
-                           "QPushButton:hover { background: #fef2f2; }");
+        auto *del = makeButton(tr("Удалить"), ButtonKind::Delete);
         connect(del, &QPushButton::clicked, this, [this, show] {
-            if (QMessageBox::question(this, tr("Удаление из афиши"),
+            if (!confirmAction(this, tr("Удаление из афиши"),
                                       tr("Убрать из афиши показ «%1» (%2, %3)?")
                                           .arg(show["title"].toString(), show["date"].toString(),
-                                               show["time"].toString())) != QMessageBox::Yes)
+                                               show["time"].toString())))
                 return;
             if (!m_db->deleteShow(show["spectacleId"].toInt(), show["date"].toString(),
                                   show["time"].toString()))
@@ -316,9 +290,8 @@ void MainWindow::refreshAfisha()
     const QDateTime now = QDateTime::currentDateTime();
     for (const QVariant &v : m_db->getShowsList()) {
         const QVariantMap show = v.toMap();
-        if (show["status"].toString().trimmed() != "в репертуаре") continue;
-        const QDateTime when(QDate::fromString(show["date"].toString(), "yyyy-MM-dd"),
-                             QTime::fromString(show["time"].toString(), "HH:mm"));
+        if (show["status"].toString().trimmed() != dom::StatusRepertoire) continue;
+        const QDateTime when = parseShowDateTime(show["date"].toString(), show["time"].toString());
         if (!when.isValid() || when <= now) continue;
         shows.append(show);
     }
@@ -349,28 +322,22 @@ QWidget *MainWindow::makeSpectacleCard(const QVariantMap &m)
                           {Qt::UserRole + 2, m["director"].toString()}});
 
     // Надписи прозрачны для мыши — тогда клик по ним доходит до карточки
-    auto label = [](const QString &text, const QString &css) {
-        auto *l = makeLabel(text, css);
-        l->setAttribute(Qt::WA_TransparentForMouseEvents);
-        return l;
-    };
-
     auto *row = new QHBoxLayout(card);
     row->setContentsMargins(16, 16, 16, 16);
     row->setSpacing(16);
 
-    row->addWidget(label(title,
+    row->addWidget(makeTransparentLabel(title,
                          "font-size: 14px; font-weight: bold; color: #1e293b; border: none;"), 1);
 
     const QString genre = m["genre"].toString().trimmed();
     if (!genre.isEmpty())
-        row->addWidget(label(tr("Жанр: %1").arg(genre),
+        row->addWidget(makeTransparentLabel(tr("Жанр: %1").arg(genre),
                              "font-size: 12px; color: #475569; border: none;"));
 
-    row->addWidget(label(tr("Длительность: %1 мин.").arg(m["duration"].toInt()),
+    row->addWidget(makeTransparentLabel(tr("Длительность: %1 мин.").arg(m["duration"].toInt()),
                          "font-size: 12px; color: #64748b; border: none;"));
 
-    auto *age = label(m["ageRating"].toString(),
+    auto *age = makeTransparentLabel(m["ageRating"].toString(),
                       "background: #eff6ff; border: none; border-radius: 6px;"
                       "font-size: 12px; font-weight: bold; color: #3b82f6;");
     age->setFixedSize(40, 24);
@@ -378,26 +345,18 @@ QWidget *MainWindow::makeSpectacleCard(const QVariantMap &m)
     row->addWidget(age);
 
     if (m_user.isAdmin()) {
-        auto *edit = new QPushButton(tr("Изменить"));
-        edit->setCursor(Qt::PointingHandCursor);
-        edit->setStyleSheet("QPushButton { border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px;"
-                            "              color: #1d4ed8; background: #ffffff; }"
-                            "QPushButton:hover { background: #eff6ff; }");
+        auto *edit = makeButton(tr("Изменить"), ButtonKind::Edit);
         connect(edit, &QPushButton::clicked, this, [this, spectacleId, title] {
             openEditSpectacle(spectacleId, title);
         });
         row->addWidget(edit);
 
-        auto *del = new QPushButton(tr("Удалить"));
-        del->setCursor(Qt::PointingHandCursor);
-        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
-                           "              color: #dc2626; background: #ffffff; }"
-                           "QPushButton:hover { background: #fef2f2; }");
+        auto *del = makeButton(tr("Удалить"), ButtonKind::Delete);
         connect(del, &QPushButton::clicked, this, [this, spectacleId, title] {
-            if (QMessageBox::question(this, tr("Удаление спектакля"),
+            if (!confirmAction(this, tr("Удаление спектакля"),
                                       tr("Удалить спектакль «%1»? Будут удалены его показы, "
                                          "роли и назначения. Удаление возможно, только если "
-                                         "все показы ещё в будущем.").arg(title)) != QMessageBox::Yes)
+                                         "все показы ещё в будущем.").arg(title)))
                 return;
             if (!m_db->deleteSpectacle(spectacleId))
                 QMessageBox::warning(this, tr("Ошибка"), m_db->lastErrorMessage());
@@ -434,34 +393,22 @@ QWidget *MainWindow::makeActorCard(const QVariantMap &m)
     if (m_user.role == Role::Admin) {
         const int actorId = m["id"].toInt();
         const QString actorName = m["name"].toString();
-        auto *edit = new QPushButton(tr("Изменить"));
-        edit->setCursor(Qt::PointingHandCursor);
-        edit->setStyleSheet("QPushButton { border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px;"
-                            "              color: #1d4ed8; background: #ffffff; }"
-                            "QPushButton:hover { background: #eff6ff; }");
+        auto *edit = makeButton(tr("Изменить"), ButtonKind::Edit);
         connect(edit, &QPushButton::clicked, this, [this, actorId, actorName] {
             openEditActor(actorId, actorName);
         });
         row->addWidget(edit);
 
-        auto *assign = new QPushButton(tr("Назначить роль"));
-        assign->setCursor(Qt::PointingHandCursor);
-        assign->setStyleSheet("QPushButton { border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px;"
-                              "              color: #1d4ed8; background: #ffffff; }"
-                              "QPushButton:hover { background: #eff6ff; }");
+        auto *assign = makeButton(tr("Назначить роль"), ButtonKind::Edit);
         connect(assign, &QPushButton::clicked, this, [this, actorId, actorName] {
             openAssignRole(actorId, actorName);
         });
         row->addWidget(assign);
 
-        auto *del = new QPushButton(tr("Удалить"));
-        del->setCursor(Qt::PointingHandCursor);
-        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
-                           "              color: #dc2626; background: #ffffff; }"
-                           "QPushButton:hover { background: #fef2f2; }");
+        auto *del = makeButton(tr("Удалить"), ButtonKind::Delete);
         connect(del, &QPushButton::clicked, this, [this, actorId, actorName] {
-            if (QMessageBox::question(this, tr("Удаление актера"),
-                                      tr("Удалить актера «%1»?").arg(actorName)) != QMessageBox::Yes)
+            if (!confirmAction(this, tr("Удаление актера"),
+                                      tr("Удалить актера «%1»?").arg(actorName)))
                 return;
             if (!m_db->deleteActor(actorId))
                 QMessageBox::warning(this, tr("Ошибка"), m_db->lastErrorMessage());
@@ -488,13 +435,11 @@ QWidget *MainWindow::makeRequisiteCard(const QVariantMap &m)
 
     // Для «списан» и «в ремонте» связь из архива не означает текущее использование
     const QString status = m["status"].toString().trimmed();
-    if (status != "списан" && status != "в ремонте") {
-        QStringList usage;
-        for (const QVariant &v : m_db->getRequisiteUsage(m["code"].toInt()))
-            usage.append(v.toString());
+    if (status != dom::StateWrittenOff && status != dom::StateRepair) {
+        const QString usage = m["usage"].toString().trimmed();
         QString usageText = usage.isEmpty()
                           ? tr("Не используется")
-                          : tr("Используется в: %1").arg(usage.join(", "));
+                          : tr("Используется в: %1").arg(usage);
         if (usageText.size() > 70)
             usageText = usageText.left(67) + QStringLiteral("…");
         row->addWidget(makeLabel(usageText,
@@ -794,11 +739,7 @@ void MainWindow::refreshSettings()
             left->addWidget(makeLabel(sub, "font-size: 11px; color: #64748b; border: none;"));
             row->addLayout(left, 1);
 
-            auto *reset = new QPushButton(tr("Сменить пароль"));
-            reset->setCursor(Qt::PointingHandCursor);
-            reset->setStyleSheet("QPushButton { border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 10px;"
-                                 "              color: #1d4ed8; background: #ffffff; }"
-                                 "QPushButton:hover { background: #eff6ff; }");
+            auto *reset = makeButton(tr("Сменить пароль"), ButtonKind::Edit);
             connect(reset, &QPushButton::clicked, this, [this, userId, login] {
                 FormDialog dlg(tr("Новый пароль: %1").arg(login), this);
                 auto *pass = dlg.addLine(tr("Новый пароль (не менее 4 символов)"));
@@ -810,14 +751,10 @@ void MainWindow::refreshSettings()
             });
             row->addWidget(reset);
 
-            auto *del = new QPushButton(tr("Удалить"));
-            del->setCursor(Qt::PointingHandCursor);
-            del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
-                               "              color: #dc2626; background: #ffffff; }"
-                               "QPushButton:hover { background: #fef2f2; }");
+            auto *del = makeButton(tr("Удалить"), ButtonKind::Delete);
             connect(del, &QPushButton::clicked, this, [this, userId, login] {
-                if (QMessageBox::question(this, tr("Удаление пользователя"),
-                                          tr("Удалить пользователя «%1»?").arg(login)) != QMessageBox::Yes)
+                if (!confirmAction(this, tr("Удаление пользователя"),
+                                          tr("Удалить пользователя «%1»?").arg(login)))
                     return;
                 if (!m_db->deleteUser(userId, m_user.login))
                     QMessageBox::warning(this, tr("Ошибка"), m_db->lastErrorMessage());

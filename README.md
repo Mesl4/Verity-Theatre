@@ -30,6 +30,14 @@ cmake --build build
 
 Готовый исполняемый файл находится в каталоге сборки.
 
+Smoke-тест интерфейса собирается отдельно:
+
+```sh
+cmake -S . -B build-tests -DVERITY_BUILD_TESTS=ON
+cmake --build build-tests
+ctest --test-dir build-tests --output-on-failure
+```
+
 ## База данных
 
 Приложение подключается к базе `OK` на сервере `Aether` через ODBC с `Trusted_Connection=yes`. При необходимости измените параметры подключения в `databasemanager.cpp`.
@@ -61,4 +69,7 @@ cmake --build build
 - `spectacledetaildialog.*` — окно со списком ролей/назначений и реквизитом спектакля;
 - `usersession.h` — роли и права доступа;
 - `dialogstyle.h` — общие стили диалогов;
+- `uihelpers.h` — общие помощники интерфейса (кнопки, надписи, разбор дат);
+- `domain.h` — константы предметной области (статусы, состояния, форматы дат);
+- `tests/` — smoke-тест интерфейса;
 - `icons/` — иконки интерфейса.

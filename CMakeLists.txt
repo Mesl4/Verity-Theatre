@@ -5,6 +5,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Sql)
+option(VERITY_BUILD_TESTS "Build smoke tests" OFF)
+if(VERITY_BUILD_TESTS)
+    enable_testing()
+endif()
 qt_standard_project_setup()   # включает AUTOMOC / AUTORCC / AUTOUIC
 
 qt_add_executable(Verity
@@ -22,6 +26,7 @@ qt_add_executable(Verity
     spectacledetaildialog.h
     spectacledetaildialog.cpp
     dialogstyle.h
+    domain.h
     logindialog.h
     logindialog.cpp
     usersession.h
@@ -40,6 +45,10 @@ target_link_libraries(Verity PRIVATE
     Qt6::Widgets
     Qt6::Sql
 )
+
+if(VERITY_BUILD_TESTS)
+    add_subdirectory(tests)
+endif()
 
 include(GNUInstallDirs)
 install(TARGETS Verity

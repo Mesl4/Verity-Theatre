@@ -4,12 +4,16 @@
 // Небольшие строительные блоки интерфейса, общие для mainwindow*.cpp.
 // Раньше лежали в анонимном пространстве имён mainwindow.cpp.
 
+#include "domain.h"
+
 #include <QDate>
+#include <QDateTime>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QList>
 #include <QPair>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QString>
 #include <QStringList>
@@ -42,6 +46,52 @@ inline QLabel *makeLabel(const QString &text, const QString &css)
 inline QLabel *makeTitle(const QString &text)
 {
     return makeLabel(text, "font-size: 22px; font-weight: bold; color: #0f172a;");
+}
+
+enum class ButtonKind { Primary, Edit, Delete };
+
+// Кнопки карточек: один стиль вместо десятков одинаковых inline-строк
+inline QPushButton *makeButton(const QString &text, ButtonKind kind = ButtonKind::Primary)
+{
+    auto *b = new QPushButton(text);
+    b->setCursor(Qt::PointingHandCursor);
+    const QString common = "border-radius: 6px; padding: 4px 10px;";
+    switch (kind) {
+    case ButtonKind::Edit:
+        b->setStyleSheet("QPushButton { border: 1px solid #bfdbfe;" + common +
+                         "color: #1d4ed8; background: #ffffff; }"
+                         "QPushButton:hover { background: #eff6ff; }");
+        break;
+    case ButtonKind::Delete:
+        b->setStyleSheet("QPushButton { border: 1px solid #fecaca;" + common +
+                         "color: #dc2626; background: #ffffff; }"
+                         "QPushButton:hover { background: #fef2f2; }");
+        break;
+    case ButtonKind::Primary:
+        b->setStyleSheet("QPushButton { border: 1px solid #bfdbfe;" + common +
+                         "color: #1d4ed8; background: #e0e7ff; }"
+                         "QPushButton:hover { background: #dbeafe; }");
+        break;
+    }
+    return b;
+}
+
+inline bool confirmAction(QWidget *parent, const QString &title, const QString &text)
+{
+    return QMessageBox::question(parent, title, text) == QMessageBox::Yes;
+}
+
+// Надпись, прозрачная для мыши: клик доходит до родительской карточки
+inline QLabel *makeTransparentLabel(const QString &text, const QString &css)
+{
+    auto *l = makeLabel(text, css);
+    l->setAttribute(Qt::WA_TransparentForMouseEvents);
+    return l;
+}
+
+inline QDateTime parseShowDateTime(const QString &date, const QString &time)
+{
+    return QDateTime(QDate::fromString(date, dom::DateFmt), QTime::fromString(time, dom::TimeFmt));
 }
 
 // Белая карточка со скруглением (как delegate Rectangle в QML)
