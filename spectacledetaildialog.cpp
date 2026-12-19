@@ -41,11 +41,14 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
     auto *rolesLayout = new QVBoxLayout(rolesPage);
     rolesLayout->addWidget(m_rolesTable);
 
+    auto *addRoleBtn = new QPushButton(tr("Добавить роль"));
+    addRoleBtn->setObjectName("save");
     auto *assignBtn = new QPushButton(tr("Назначить роль"));
     assignBtn->setObjectName("save");
     auto *unassignBtn = new QPushButton(tr("Снять назначение"));
     unassignBtn->setObjectName("cancel");
     auto *rolesButtons = new QHBoxLayout;
+    rolesButtons->addWidget(addRoleBtn);
     rolesButtons->addWidget(assignBtn);
     rolesButtons->addWidget(unassignBtn);
     rolesButtons->addStretch();
@@ -85,6 +88,17 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
 
     reload();
 
+    // Добавить роль спектакля
+    connect(addRoleBtn, &QPushButton::clicked, this, [this] {
+        FormDialog dlg(tr("Новая роль спектакля"), this);
+        auto *name = dlg.addLine(tr("Название роли"));
+        dlg.setSubmit([&]() -> QString {
+            return m_db->addSpectacleRole(m_spectacleId, name->text())
+                       ? QString() : m_db->lastErrorMessage();
+        });
+        if (dlg.exec() == QDialog::Accepted) reload();
+    });
+
     // Назначить роль
     connect(assignBtn, &QPushButton::clicked, this, [this] {
         const QVariantList actors = m_db->getActorsList();
@@ -96,8 +110,8 @@ SpectacleDetailDialog::SpectacleDetailDialog(int spectacleId, const QString &tit
         }
         if (roles.isEmpty()) {
             QMessageBox::information(this, tr("Назначение роли"),
-                                     tr("У этого спектакля нет ролей. "
-                                        "Сначала добавьте роли в базу данных."));
+                                     tr("У этого спектакля пока нет ролей. "
+                                        "Нажмите «Добавить роль», затем назначьте актёра."));
             return;
         }
 

@@ -927,6 +927,24 @@ QVariantList DatabaseManager::getSpectacleRoleChoices(int spectacleId)
     return list;
 }
 
+bool DatabaseManager::addSpectacleRole(int spectacleId, const QString &name)
+{
+    if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");
+    if (name.trimmed().isEmpty()) return fail("Введите название роли.");
+    if (exists("SELECT COUNT(*) FROM [OK].[dbo].[Роль] "
+               "WHERE Код_спектакля = :s AND LTRIM(RTRIM(Название_роли)) = :n",
+               {{"s", spectacleId}, {"n", name.trimmed()}}))
+        return fail("Роль с таким названием уже есть у этого спектакля.");
+
+    QSqlQuery q;
+    q.prepare("INSERT INTO [OK].[dbo].[Роль] (Код_роли, Название_роли, Код_спектакля) "
+              "VALUES (:id, :n, :s)");
+    q.bindValue(":id", nextId("Роль", "Код_роли"));
+    q.bindValue(":n", name.trimmed());
+    q.bindValue(":s", spectacleId);
+    return execInsert(q);
+}
+
 bool DatabaseManager::unassignRole(int actorId, int roleId)
 {
     if (!m_db.isOpen()) return fail("Нет подключения к базе данных.");

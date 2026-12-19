@@ -58,7 +58,12 @@ inline QString dialogStyleSheet()
         "   font-weight: 600; }"
         "QTableCornerButton::section { background: #f8fafc; border: none; }"
         "QTableWidget::item { padding: 4px 6px; border: none; background: #ffffff; color: #0f172a; }"
-        "QTableWidget::item:selected { background: #dbeafe; color: #0f172a; }");
+        "QTableWidget::item:selected { background: #dbeafe; color: #0f172a; }"
+        "QMessageBox { background: #ffffff; color: #0f172a; }"
+        "QMessageBox QLabel { color: #0f172a; background: transparent; }"
+        "QMessageBox QPushButton { background: #ffffff; color: #334155; border: 1px solid #dbe3ef;"
+        "   border-radius: 6px; padding: 6px 14px; min-width: 70px; }"
+        "QMessageBox QPushButton:hover { background: #f1f5f9; }");
 }
 
 #endif // DIALOGSTYLE_H
