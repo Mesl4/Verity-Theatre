@@ -260,6 +260,81 @@ void MainWindow::refreshSchedule()
 }
 
 // ---------------------------------------------------------------------------
+// Афиша: только будущие показы со статусом «в репертуаре»
+// ---------------------------------------------------------------------------
+
+QWidget *MainWindow::makeAfishaCard(const QVariantMap &show)
+{
+    auto *card = makeCard(60);
+    auto *row = new QHBoxLayout(card);
+    row->setContentsMargins(16, 10, 16, 10);
+    row->setSpacing(16);
+
+    row->addWidget(makeLabel(QString("%1 · %2").arg(show["date"].toString(), show["time"].toString()),
+                             "font-size: 13px; font-weight: bold; color: #dc2626; border: none;"));
+    row->addWidget(makeLabel(show["title"].toString(),
+                             "font-size: 14px; font-weight: bold; color: #1e293b; border: none;"), 1);
+
+    const QString hall = show["hall"].toString().trimmed();
+    const HallStyle *hs = hallStyleFor(hall);
+    row->addWidget(makeLabel(hall,
+                             QString("background: %1; border: 1px solid %2; border-radius: 6px;"
+                                     "padding: 3px 10px; font-size: 12px; font-weight: bold; color: %3;")
+                                 .arg(hs ? hs->bg : "#f1f5f9", hs ? hs->border : "#e2e8f0",
+                                      hs ? hs->title : "#334155")));
+
+    if (m_user.isAdmin()) {
+        auto *del = new QPushButton(tr("Удалить"));
+        del->setCursor(Qt::PointingHandCursor);
+        del->setStyleSheet("QPushButton { border: 1px solid #fecaca; border-radius: 6px; padding: 4px 10px;"
+                           "              color: #dc2626; background: #ffffff; }"
+                           "QPushButton:hover { background: #fef2f2; }");
+        connect(del, &QPushButton::clicked, this, [this, show] {
+            if (QMessageBox::question(this, tr("Удаление из афиши"),
+                                      tr("Убрать из афиши показ «%1» (%2, %3)?")
+                                          .arg(show["title"].toString(), show["date"].toString(),
+                                               show["time"].toString())) != QMessageBox::Yes)
+                return;
+            if (!m_db->deleteShow(show["spectacleId"].toInt(), show["date"].toString(),
+                                  show["time"].toString()))
+                QMessageBox::warning(this, tr("Ошибка"), m_db->lastErrorMessage());
+            else {
+                refreshAfisha();
+                refreshSchedule();
+            }
+        });
+        row->addWidget(del);
+    }
+    return card;
+}
+
+void MainWindow::refreshAfisha()
+{
+    clearLayout(m_afishaLayout);
+
+    QList<QVariantMap> shows;
+    const QDateTime now = QDateTime::currentDateTime();
+    for (const QVariant &v : m_db->getShowsList()) {
+        const QVariantMap show = v.toMap();
+        if (show["status"].toString().trimmed() != "в репертуаре") continue;
+        const QDateTime when(QDate::fromString(show["date"].toString(), "yyyy-MM-dd"),
+                             QTime::fromString(show["time"].toString(), "HH:mm"));
+        if (!when.isValid() || when <= now) continue;
+        shows.append(show);
+    }
+    std::sort(shows.begin(), shows.end(), [](const QVariantMap &a, const QVariantMap &b) {
+        return a["date"].toString() + a["time"].toString() < b["date"].toString() + b["time"].toString();
+    });
+
+    for (const QVariantMap &show : shows)
+        m_afishaLayout->addWidget(makeAfishaCard(show));
+    if (shows.isEmpty())
+        addEmptyHint(m_afishaLayout, tr("Афиша пока пуста: нет показов со статусом «в репертуаре»."));
+
+    m_afishaLayout->addStretch();
+}
+
+// ---------------------------------------------------------------------------
 // Фабрики карточек: по одной на каждый список
 // ---------------------------------------------------------------------------
 

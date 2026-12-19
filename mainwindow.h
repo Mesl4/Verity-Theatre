@@ -62,6 +62,7 @@ private:
     QWidget *makeRequestCard(const QVariantMap &m);
     QWidget *makePersonnelCard(const QVariantMap &m);
     QWidget *makeHallCard(const QVariantMap &m);
+    QWidget *makeAfishaCard(const QVariantMap &show);
     QFrame *makeScheduleDayCard(const QVariantMap &show);
     QFrame *makeScheduleGridCard(const QVariantMap &show);
     void attachStatusMenu(QFrame *card, const QVariantMap &show);
@@ -80,6 +81,7 @@ private:
 
     // Загрузка данных из БД
     void refreshSchedule();
+    void refreshAfisha();
     void refreshSpectacles();
     void refreshActors();
     void refreshRequisite();
@@ -123,6 +125,7 @@ private:
     QVBoxLayout *m_techStaffLayout = nullptr;
     QVBoxLayout *m_hallsLayout = nullptr;
     QVBoxLayout *m_settingsLayout = nullptr;
+    QVBoxLayout *m_afishaLayout = nullptr;
 };
 
 #endif // MAINWINDOW_H

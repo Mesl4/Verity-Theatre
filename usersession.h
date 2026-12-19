@@ -7,7 +7,7 @@ enum class Role { Admin, Actor, Staff };
 
 // Номера совпадают с индексами страниц в QStackedWidget
 enum class Page { Schedule = 0, Spectacles, Actors, Requisite, MyRoles, Requests,
-                  Administration, TechStaff, Halls, Settings };
+                  Administration, TechStaff, Halls, Settings, Afisha };
 
 struct UserInfo
 {
@@ -25,9 +25,10 @@ struct UserInfo
             return p != Page::MyRoles;                       // всё, кроме личной страницы актера
         case Role::Actor:
             return p == Page::Schedule || p == Page::Spectacles || p == Page::MyRoles
-                   || p == Page::Settings;
+                   || p == Page::Settings || p == Page::Afisha;
         case Role::Staff:
-            return p == Page::Requisite || p == Page::Requests || p == Page::Settings;
+            return p == Page::Requisite || p == Page::Requests || p == Page::Settings
+                   || p == Page::Afisha;
         }
         return false;
     }

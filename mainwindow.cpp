@@ -134,13 +134,14 @@ MainWindow::MainWindow(DatabaseManager *db, const UserInfo &user, QWidget *paren
         tr("Поиск по ФИО, должности, отделу или телефону…"), personnelFields));       // 7
     m_stack->addWidget(buildListPage(tr("Залы и локации"), m_hallsLayout));            // 8
     m_stack->addWidget(buildListPage(tr("Настройки"), m_settingsLayout));              // 9
+    m_stack->addWidget(buildListPage(tr("Афиша"), m_afishaLayout));                    // 10
     root->addWidget(m_stack, 1);
 
     setCentralWidget(central);
 
     // Первая доступная роли страница + загрузка данных только доступных разделов
     int first = -1;
-    for (int i = 0; i <= static_cast<int>(Page::Settings); ++i) {
+    for (int i = 0; i <= static_cast<int>(Page::Afisha); ++i) {
         if (!m_user.canOpen(static_cast<Page>(i))) continue;
         refreshPage(static_cast<Page>(i));
         if (first < 0) first = i;
@@ -201,11 +202,17 @@ QWidget *MainWindow::buildSidebar()
     };
 
     // Пункты меню показываются только если роль имеет к ним доступ
-    if (m_user.canOpen(Page::Schedule)) {
+    if (m_user.canOpen(Page::Schedule) || m_user.canOpen(Page::Afisha)) {
         menu->addWidget(makeSectionHeader("📅  Расписание театра"));
-        addSubRow(addTab("Месяц", pid(Page::Schedule), true));
-        addSubRow(addTab("Неделя", kWeekMode, true));
-        addSubRow(addTab("День", kDayMode, true));
+        if (m_user.canOpen(Page::Schedule)) {
+            menu->addWidget(makeLabel(tr("Планирование"),
+                                      "font-size: 11px; font-weight: bold; color: #64748b; padding-left: 20px;"));
+            addSubRow(addTab("Месяц", pid(Page::Schedule), true));
+            addSubRow(addTab("Неделя", kWeekMode, true));
+            addSubRow(addTab("День", kDayMode, true));
+        }
+        if (m_user.canOpen(Page::Afisha))
+            addSubRow(addTab("🎭  Афиша", pid(Page::Afisha), true));
     }
     if (m_user.canOpen(Page::Spectacles))
         menu->addWidget(addTab("🎬  Спектакли", pid(Page::Spectacles), false));
@@ -500,6 +507,7 @@ void MainWindow::refreshPage(Page page)
     case Page::TechStaff:  refreshTechStaff();  break;
     case Page::Halls:      refreshHalls();      break;
     case Page::Settings:   refreshSettings();   break;
+    case Page::Afisha:     refreshAfisha();     break;
     }
 }
 
